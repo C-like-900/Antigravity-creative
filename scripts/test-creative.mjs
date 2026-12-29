@@ -1850,16 +1850,191 @@ async function testEmojiChatCoreAndModules(tempRootDir) {
 
   const storeFilePath = path.join(tempRootDir, 'emoji-chat-store.json');
   storeMod.saveEmojiStore(storeFilePath, {
+    oauth: { clientId: 'file-client-id', clientSecret: 'file-client-secret' },
     entries: {
       'chat-1': { emoji: '🔥', title: 'Pixel Ember', titleKey: 'pixel ember', source: 'ai', updatedAt: nowMs },
     },
   });
   const reloadedStore = storeMod.loadEmojiStore(storeFilePath);
   assert.equal(reloadedStore.entries['chat-1'].emoji, '🔥');
+  assert.equal(reloadedStore.oauth?.clientId, 'file-client-id');
   assert.equal(storeMod.isCacheEntryFresh(reloadedStore.entries['chat-1'], 'pixel ember', nowMs), true);
   assert.equal(storeMod.isCacheEntryFresh(reloadedStore.entries['chat-1'], 'renamed title', nowMs), false);
 
-  console.log('[8/13] Emoji Chat VM core, strict emoji validator, rename rethinking, batch parser & store PASSED.');
+  // Повторная запись кэша не должна затирать сохранённый локальный блок `oauth` в data/emoji-chat.json
+  storeMod.saveEmojiStore(storeFilePath, {
+    entries: {
+      'chat-1': { emoji: '🔥', title: 'Pixel Ember', titleKey: 'pixel ember', source: 'ai', updatedAt: nowMs },
+      'chat-2': { emoji: '📊', title: 'Tokens', titleKey: 'tokens', source: 'ai', updatedAt: nowMs },
+    },
+  });
+  assert.equal(storeMod.readStoredOAuthConfig(storeFilePath)?.clientSecret, 'file-client-secret');
+
+  // Безопасность: в исходниках mods/emoji-chat/ не должно быть захардкоженных Google OAuth секретов
+  const emojiModDir = path.join(REPO_ROOT, 'mods', 'emoji-chat');
+  const forbiddenSecretPattern = new RegExp(['GO' + 'CSPX-', '\\.apps\\.google' + 'usercontent\\.com'].join('|'), 'i');
+  for (const entry of fs.readdirSync(emojiModDir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const fileText = fs.readFileSync(path.join(emojiModDir, entry.name), 'utf8');
+    assert.equal(
+      forbiddenSecretPattern.test(fileText),
+      false,
+      `Hardcoded OAuth secret/client_id detected in mods/emoji-chat/${entry.name}!`,
+    );
+  }
+
+  // Проверка приоритетов resolveOAuthClientCredentials (settings -> data file -> env -> пусто)
+  assert.equal(aiMod.resolveOAuthClientCredentials({ settings: {}, dataFilePath: '', env: {} }).configured, false);
+  const envCreds = aiMod.resolveOAuthClientCredentials({
+    settings: {},
+    dataFilePath: '',
+    env: { AG_CREATIVE_OAUTH_CLIENT_ID: 'env-id', AG_CREATIVE_OAUTH_CLIENT_SECRET: 'env-secret' },
+  });
+  assert.deepEqual(envCreds, { clientId: 'env-id', clientSecret: 'env-secret', configured: true, source: 'env' });
+  const fileCreds = aiMod.resolveOAuthClientCredentials({
+    settings: {},
+    dataFilePath: storeFilePath,
+    env: { AG_CREATIVE_OAUTH_CLIENT_ID: 'env-id', AG_CREATIVE_OAUTH_CLIENT_SECRET: 'env-secret' },
+  });
+  assert.equal(fileCreds.source, 'data-file');
+  assert.equal(fileCreds.clientId, 'file-client-id');
+  const settingsCreds = aiMod.resolveOAuthClientCredentials({
+    settings: { oauthClientId: 'set-id', oauthClientSecret: 'set-secret' },
+    dataFilePath: storeFilePath,
+    env: { AG_CREATIVE_OAUTH_CLIENT_ID: 'env-id', AG_CREATIVE_OAUTH_CLIENT_SECRET: 'env-secret' },
+  });
+  assert.equal(settingsCreds.source, 'settings');
+  assert.equal(settingsCreds.clientId, 'set-id');
+
+  // Проверка цепочки acquireAccessToken:
+  // 1) Живой access_token из системной сессии ОС используется напрямую (без client_secret и без Accounts)
+  const nowSec = Math.floor(nowMs / 1000);
+  let accountsCalled = false;
+  let refreshCalled = false;
+  const fromSystem = await aiMod.acquireAccessToken({
+    nowSec,
+    readSystemCredentialFn: async () => ({
+      email: 'user@example.test',
+      accessToken: 'sys-fresh-token',
+      refreshToken: 'rt-1',
+      expirySec: nowSec + 1800,
+    }),
+    hostMods: {
+      isActive: () => true,
+      call: async () => {
+        accountsCalled = true;
+        return null;
+      },
+    },
+    refreshOAuthFn: async () => {
+      refreshCalled = true;
+      return null;
+    },
+  });
+  assert.equal(fromSystem?.accessToken, 'sys-fresh-token');
+  assert.equal(fromSystem?.source, 'system-session');
+  assert.equal(accountsCalled, false);
+  assert.equal(refreshCalled, false);
+
+  // 2) Если системный токен протух и активен мод `accounts`, запрашиваем токен через hostCtx.mods.call('accounts', ...)
+  const calledMethods = [];
+  const fromAccountsDirect = await aiMod.acquireAccessToken({
+    nowSec,
+    readSystemCredentialFn: async () => ({
+      email: 'user@example.test',
+      accessToken: 'expired-sys-token',
+      refreshToken: 'rt-1',
+      expirySec: nowSec - 10,
+    }),
+    hostMods: {
+      isActive: (id) => id === 'accounts',
+      call: async (modId, methodName) => {
+        calledMethods.push(`${modId}:${methodName}`);
+        if (methodName === 'getActiveAccessToken') {
+          return { accessToken: 'acc-rpc-token', expirySec: nowSec + 3600, email: 'user@example.test' };
+        }
+        return null;
+      },
+    },
+    refreshOAuthFn: async () => {
+      refreshCalled = true;
+      return null;
+    },
+  });
+  assert.equal(fromAccountsDirect?.accessToken, 'acc-rpc-token');
+  assert.equal(fromAccountsDirect?.source, 'accounts-rpc');
+  assert.deepEqual(calledMethods, ['accounts:getActiveAccessToken']);
+  assert.equal(refreshCalled, false);
+
+  // 2b) Если у `accounts` нет прямого getActiveAccessToken — обновляем через getDashboard + refreshQuota + store
+  const fallbackMethods = [];
+  let storeUpdated = false;
+  const fromAccountsFallback = await aiMod.acquireAccessToken({
+    nowSec,
+    readSystemCredentialFn: async () => null,
+    hostMods: {
+      isActive: (id) => id === 'accounts',
+      call: async (modId, methodName) => {
+        fallbackMethods.push(`${modId}:${methodName}`);
+        if (methodName === 'getActiveAccessToken' || methodName === 'getAccessToken') {
+          throw new Error(`Unknown backend method "${methodName}"`);
+        }
+        if (methodName === 'getDashboard') {
+          return { currentAccountId: 'acc-1', currentAccountEmail: 'user@example.test', totalAccounts: 1 };
+        }
+        if (methodName === 'refreshQuota') {
+          storeUpdated = true;
+          return { ok: true };
+        }
+        return null;
+      },
+    },
+    readAccountsStoreFn: () =>
+      storeUpdated
+        ? { email: 'user@example.test', accessToken: 'acc-refreshed-token', expirySec: nowSec + 3000 }
+        : { email: 'user@example.test', accessToken: 'acc-stale-token', expirySec: nowSec - 100 },
+  });
+  assert.equal(fromAccountsFallback?.accessToken, 'acc-refreshed-token');
+  assert.equal(fromAccountsFallback?.source, 'accounts-mod');
+  assert.ok(fallbackMethods.includes('accounts:refreshQuota'));
+
+  // 3) Если `accounts` нет и системный токен протух, используются пользовательские OAuth-креды (settings/data/env)
+  let usedCreds = null;
+  const fromUserOAuth = await aiMod.acquireAccessToken({
+    nowSec,
+    settings: { oauthClientId: 'my-client', oauthClientSecret: 'my-secret' },
+    hostMods: { isActive: () => false, call: async () => null },
+    readSystemCredentialFn: async () => ({
+      email: 'user@example.test',
+      accessToken: 'expired-sys-token',
+      refreshToken: 'rt-user',
+      expirySec: nowSec - 60,
+    }),
+    refreshOAuthFn: async (rt, creds) => {
+      usedCreds = { rt, clientId: creds.clientId, clientSecret: creds.clientSecret };
+      return { accessToken: 'user-refreshed-token', expirySec: nowSec + 3600, source: 'user-oauth' };
+    },
+  });
+  assert.equal(fromUserOAuth?.accessToken, 'user-refreshed-token');
+  assert.deepEqual(usedCreds, { rt: 'rt-user', clientId: 'my-client', clientSecret: 'my-secret' });
+
+  // 4) Если ничего не настроено и токен протух — тихий null (бэкенд перейдёт на emoji-fallback.mjs без ошибок)
+  const silentNull = await aiMod.acquireAccessToken({
+    nowSec,
+    settings: {},
+    dataFilePath: '',
+    env: {},
+    hostMods: { isActive: () => false, call: async () => null },
+    readSystemCredentialFn: async () => ({
+      email: 'user@example.test',
+      accessToken: 'expired-sys-token',
+      refreshToken: 'rt-user',
+      expirySec: nowSec - 60,
+    }),
+  });
+  assert.equal(silentNull, null);
+
+  console.log('[8/13] Emoji Chat VM core, strict emoji validator, secret-free OAuth chain, rename rethinking & store PASSED.');
 }
 
 // ============================================================================

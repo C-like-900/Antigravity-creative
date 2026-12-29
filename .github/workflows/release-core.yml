@@ -1,0 +1,123 @@
+name: Test & Release Antigravity Creative
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Core Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run core tests
+        run: node scripts/test-creative.mjs
+
+  release:
+    name: Publish GitHub Release
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Package & publish core release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+
+          VERSION="$(node -e "const pkg = JSON.parse(require('fs').readFileSync('package.json', 'utf8')); console.log((pkg.version || '').trim());")"
+          if [ -z "$VERSION" ]; then
+            echo "Missing version in package.json" >&2
+            exit 1
+          fi
+
+          TAG_NAME="v${VERSION}"
+          if git rev-parse -q --verify "refs/tags/${TAG_NAME}" >/dev/null || gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Release ${TAG_NAME} already exists — skipping."
+            exit 0
+          fi
+
+          STAGE_DIR="/tmp/antigravity-creative-release-${VERSION}"
+          OUT_DIR="/tmp/antigravity-creative-assets-${VERSION}"
+          rm -rf "$STAGE_DIR" "$OUT_DIR"
+          mkdir -p "$STAGE_DIR" "$OUT_DIR"
+
+          # Собираем чистый установочный комплект ядра (0 внешних зависимостей)
+          cp -r src plugin scripts "$STAGE_DIR/"
+          cp package.json README.md SDK.md LICENSE Install-Windows.bat Uninstall-Windows.bat "$STAGE_DIR/"
+          chmod +x "$STAGE_DIR/scripts/install-remote.sh" || true
+
+          VERSIONED_ZIP="antigravity-creative-v${VERSION}.zip"
+          LATEST_ZIP="antigravity-creative.zip"
+
+          (
+            cd "$STAGE_DIR"
+            zip -r "${OUT_DIR}/${VERSIONED_ZIP}" . -x "*.DS_Store" "*Thumbs.db" "node_modules/*" ".git/*"
+          )
+          cp "${OUT_DIR}/${VERSIONED_ZIP}" "${OUT_DIR}/${LATEST_ZIP}"
+
+          (
+            cd "$OUT_DIR"
+            sha256sum "${VERSIONED_ZIP}" "${LATEST_ZIP}" > SHA256SUMS.txt
+          )
+
+          NOTES_FILE="${OUT_DIR}/RELEASE_NOTES.md"
+          cat > "$NOTES_FILE" <<'EOF'
+          ## Antigravity Creative v__VERSION__
+
+          Автономная 0-token платформа кастомизации и менеджер модов для **Google Antigravity** (Windows / macOS / Linux, требуется Node.js 20+).
+
+          ### Быстрая установка в 1 команду
+
+          **Windows (PowerShell):**
+          ```powershell
+          irm https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scripts/install-remote.ps1 | iex
+          ```
+
+          **macOS / Linux:**
+          ```bash
+          curl -fsSL https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scripts/install-remote.sh | bash
+          ```
+
+          ### Установка из архива (Windows без терминала)
+          1. Скачайте **`antigravity-creative-v__VERSION__.zip`** (или `antigravity-creative.zip`) ниже.
+          2. Распакуйте архив и запустите **`Install-Windows.bat`** двойным кликом.
+          3. Откройте **Antigravity → ⚙ Settings → ANTIGRAVITY CREATIVE → Creative Mods → + Добавить мод**, чтобы установить официальные моды в 1 клик.
+
+          > **Примечание по CDP:** для живой инъекции модов Antigravity должен быть запущен с флагом `--remote-debugging-port=0`.
+          EOF
+          sed -i "s/__VERSION__/${VERSION}/g" "$NOTES_FILE"
+
+          gh release create "$TAG_NAME" \
+            "${OUT_DIR}/${VERSIONED_ZIP}" \
+            "${OUT_DIR}/${LATEST_ZIP}" \
+            "${OUT_DIR}/SHA256SUMS.txt" \
+            --title "Antigravity Creative v${VERSION}" \
+            --notes-file "$NOTES_FILE" \
+            --latest
+
+          echo "Published release ${TAG_NAME}!"
