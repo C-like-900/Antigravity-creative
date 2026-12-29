@@ -1,0 +1,17 @@
+{
+  "name": "antigravity-creative",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Clean, zero-bloat UI/UX customization platform and mod injector for Google Antigravity.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node scripts/test-creative.mjs",
+    "install:plugin": "node scripts/install.mjs",
+    "inject": "node src/host/injector.mjs --once",
+    "watch": "node src/host/injector.mjs --watch",
+    "teardown": "node src/host/injector.mjs --teardown"
+  }
+}

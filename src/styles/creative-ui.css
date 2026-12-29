@@ -1,0 +1,1577 @@
+/* ============================================================================
+   Antigravity Creative — Стили интерфейса платформы
+   Затрагивает только элементы .ag-cr-* и два атрибута подавления дублирующей
+   подсветки нативных вкладок, полностью наследуя CSS-токены активной темы.
+   ============================================================================ */
+
+/* ============================================================================
+   1. Раздел в левом меню Settings («ANTIGRAVITY CREATIVE» -> «Creative Mods»)
+   ============================================================================ */
+.ag-cr-settings-nav {
+  margin-top: 18px;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.ag-cr-settings-nav-title {
+  padding: 0 10px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent));
+  user-select: none;
+}
+
+.ag-cr-settings-nav-btn {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--ag-cr-nav-radius, 7px);
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground, currentColor) 44%, var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent)));
+  font-family: inherit;
+  font-size: var(--ag-cr-nav-font-size, 13.5px);
+  font-weight: var(--ag-cr-nav-weight, 400);
+  line-height: var(--ag-cr-nav-line-height, 1.35);
+  letter-spacing: var(--ag-cr-nav-letter-spacing, normal);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ag-cr-settings-nav-btn:hover {
+  background: var(--sidebar-muted, var(--muted, color-mix(in srgb, var(--foreground, currentColor) 7%, transparent)));
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-settings-nav-btn.is-active,
+.ag-cr-settings-nav-btn.is-active:hover {
+  background: var(--sidebar-secondary, var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent)));
+  color: var(--foreground, currentColor);
+  font-weight: var(--ag-cr-nav-active-weight, 500);
+}
+
+.ag-cr-settings-nav-left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ag-cr-nav-icon-gap, 9px);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ag-cr-settings-nav-left svg {
+  flex: 0 0 auto;
+  width: var(--ag-cr-nav-icon-size, 15px);
+  height: var(--ag-cr-nav-icon-size, 15px);
+  color: currentColor;
+  opacity: 0.78;
+  transition: color 120ms ease, opacity 120ms ease;
+}
+
+.ag-cr-settings-nav-btn:hover .ag-cr-settings-nav-left svg,
+.ag-cr-settings-nav-btn.is-active .ag-cr-settings-nav-left svg {
+  color: var(--foreground, currentColor);
+  opacity: 1;
+}
+
+.ag-cr-settings-nav-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ag-cr-settings-nav-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.ag-cr-nav-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.ag-cr-nav-dot.is-warn {
+  background: var(--warning, #f59e0b);
+}
+
+.ag-cr-nav-dot.is-error {
+  background: var(--error, #ef4444);
+}
+
+/* Подавляем активный фон и яркий цвет нативного пункта Settings (включая вложенные
+   span и SVG), пока открыта наша панель Creative Mods, чтобы не светились сразу два пункта. */
+[data-ag-cr-settings-active="1"] [data-ag-cr-muted-active="1"]:not(:hover) {
+  background: transparent !important;
+  color: color-mix(in srgb, var(--foreground, currentColor) 44%, var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent))) !important;
+  font-weight: var(--ag-cr-nav-weight, 400) !important;
+}
+
+[data-ag-cr-settings-active="1"] [data-ag-cr-muted-active="1"]:not(:hover) * {
+  color: inherit !important;
+  font-weight: inherit !important;
+}
+
+[data-ag-cr-settings-active="1"] [data-ag-cr-muted-active="1"]:hover {
+  background: var(--sidebar-muted, var(--muted, color-mix(in srgb, var(--foreground, currentColor) 7%, transparent))) !important;
+  color: var(--foreground, currentColor) !important;
+}
+
+/* ============================================================================
+   2. Правая панель Creative Mods внутри модального окна Settings
+   ============================================================================ */
+.ag-cr-settings-pane {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: none;
+  flex-direction: column;
+  background: var(--background, #161618);
+  color: var(--foreground, currentColor);
+  font-family: inherit;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.ag-cr-settings-pane.is-open {
+  display: flex;
+}
+
+.ag-cr-pane-inner {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--ag-cr-pane-pad-t, 24px) var(--ag-cr-pane-pad-r, 56px) 40px var(--ag-cr-pane-pad-l, 56px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ag-cr-pane-header {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ag-cr-pane-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ag-cr-pane-title {
+  margin: 0;
+  font-size: var(--ag-cr-h1-size, 18px);
+  font-weight: var(--ag-cr-h1-weight, 600);
+  line-height: var(--ag-cr-h1-lh, 1.3);
+  letter-spacing: -0.015em;
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-pane-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 62%, transparent));
+}
+
+.ag-cr-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ag-cr-search-wrap {
+  position: relative;
+  flex: 1 1 180px;
+  min-width: 140px;
+  display: flex;
+  align-items: center;
+}
+
+.ag-cr-search-wrap svg {
+  position: absolute;
+  left: 9px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent));
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.ag-cr-search {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px 0 28px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 14%, transparent));
+  background: transparent;
+  color: var(--foreground, currentColor);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ag-cr-search::placeholder {
+  color: var(--placeholder, var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 48%, transparent)));
+}
+
+.ag-cr-search:focus {
+  border-color: var(--primary, var(--link, color-mix(in srgb, var(--foreground, currentColor) 35%, transparent)));
+}
+
+.ag-cr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 14%, transparent));
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground, currentColor) 78%, var(--muted-foreground, transparent));
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 450;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ag-cr-btn:hover:not(:disabled) {
+  background: var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 8%, transparent));
+  border-color: var(--card-border, color-mix(in srgb, var(--foreground, currentColor) 22%, transparent));
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ag-cr-btn.is-primary {
+  background: var(--primary, #3b82f6);
+  border-color: var(--primary, #3b82f6);
+  color: var(--primary-foreground, #ffffff);
+  font-weight: 550;
+}
+
+.ag-cr-btn.is-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  color: var(--primary-foreground, #ffffff);
+}
+
+.ag-cr-btn.is-warn {
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 45%, transparent);
+  background: color-mix(in srgb, var(--warning, #f59e0b) 11%, transparent);
+  color: var(--warning, #f59e0b);
+}
+
+.ag-cr-btn.is-danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--error, #ef4444) 55%, transparent);
+  color: var(--error, #ef4444);
+}
+
+.ag-cr-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 60%, transparent));
+  opacity: 0.48;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ag-cr-icon-btn.is-subtle {
+  opacity: 0.28;
+}
+
+.ag-cr-mod-card:hover .ag-cr-icon-btn {
+  opacity: 0.72;
+}
+
+.ag-cr-mod-card:hover .ag-cr-icon-btn.is-subtle {
+  opacity: 0.62;
+}
+
+.ag-cr-icon-btn:hover:not(:disabled) {
+  background: var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 8%, transparent));
+  color: var(--foreground, currentColor);
+  opacity: 1 !important;
+}
+
+.ag-cr-icon-btn.is-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--error, #ef4444) 12%, transparent);
+  color: var(--error, #ef4444);
+  opacity: 1 !important;
+}
+
+.ag-cr-icon-btn:disabled {
+  opacity: 0.16 !important;
+  cursor: default;
+}
+
+.ag-cr-pane-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ag-cr-section-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.ag-cr-section-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 10%, transparent));
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 65%, transparent));
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-cr-banner {
+  padding: 10px 12px;
+  border-radius: var(--ag-cr-card-radius, 8px);
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent));
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ag-cr-banner.is-warn {
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 38%, transparent);
+  background: color-mix(in srgb, var(--warning, #f59e0b) 9%, transparent);
+  color: var(--warning, #f59e0b);
+}
+
+.ag-cr-banner.is-error {
+  border-color: color-mix(in srgb, var(--error, #ef4444) 40%, transparent);
+  background: color-mix(in srgb, var(--error, #ef4444) 9%, transparent);
+  color: var(--error, #ef4444);
+}
+
+/* ============================================================================
+   3. Список модов, карточки, переключатель и предупреждения
+   (визуально 1-в-1 со списком Skills / Plugins во вкладке Conversations)
+   ============================================================================ */
+.ag-cr-mod-list {
+  border-radius: var(--ag-cr-card-radius, 8px);
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent));
+  background: transparent;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ag-cr-mod-card {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: background-color 120ms ease, opacity 140ms ease;
+}
+
+.ag-cr-mod-card:hover {
+  background: color-mix(in srgb, var(--foreground, currentColor) 2.2%, transparent);
+}
+
+.ag-cr-mod-card + .ag-cr-mod-card {
+  border-top: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 10%, transparent));
+}
+
+.ag-cr-mod-card.is-disabled {
+  opacity: 0.62;
+}
+
+.ag-cr-mod-card.has-conflict {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--warning, #f59e0b) 72%, transparent);
+}
+
+.ag-cr-mod-card.has-error {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--error, #ef4444) 78%, transparent);
+}
+
+.ag-cr-mod-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ag-cr-mod-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ag-cr-mod-title-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ag-cr-mod-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent));
+  background: color-mix(in srgb, var(--foreground, currentColor) 4%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ag-cr-mod-icon.is-lg {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+}
+
+.ag-cr-mod-icon img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.ag-cr-mod-icon.is-contain {
+  padding: 4px;
+}
+
+.ag-cr-mod-icon.is-contain img {
+  object-fit: contain;
+}
+
+.ag-cr-mod-icon.is-fallback {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent));
+  user-select: none;
+}
+
+.ag-cr-mod-card.is-disabled .ag-cr-mod-icon img {
+  filter: grayscale(0.25);
+}
+
+.ag-cr-mod-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ag-cr-mod-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ag-cr-mod-name {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-mod-ver,
+.ag-cr-mod-tag {
+  font-size: 10.5px;
+  line-height: 1.35;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--foreground, currentColor) 8%, transparent);
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 65%, transparent));
+  font-weight: 450;
+}
+
+.ag-cr-mod-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 60%, transparent));
+}
+
+.ag-cr-mod-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  padding-top: 1px;
+}
+
+.ag-cr-mod-actions .ag-cr-switch {
+  margin-left: 6px;
+}
+
+/* Нативный тумблер Antigravity: размеры --ag-cr-sw-* считываются в рантайме
+   из живого [role="switch"] хоста (по умолчанию 36x20px). */
+.ag-cr-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: var(--ag-cr-sw-w, 36px);
+  height: var(--ag-cr-sw-h, 20px);
+  padding: var(--ag-cr-sw-pad, 2px);
+  border: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--foreground, currentColor) 20%, transparent);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+
+.ag-cr-switch.is-on {
+  background: var(--primary, #3b82f6);
+}
+
+.ag-cr-switch.is-disabled-switch,
+.ag-cr-switch:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.ag-cr-switch-knob {
+  display: block;
+  flex: 0 0 auto;
+  pointer-events: none;
+  width: var(--ag-cr-sw-knob, 16px);
+  height: var(--ag-cr-sw-knob, 16px);
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  transform: translateX(0);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ag-cr-switch.is-on .ag-cr-switch-knob {
+  transform: translateX(var(--ag-cr-sw-travel, 16px));
+}
+
+/* Плашки предупреждений о конфликтах и ошибок загрузки внутри карточки мода */
+.ag-cr-conflict-box {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 36%, transparent);
+  background: color-mix(in srgb, var(--warning, #f59e0b) 8%, transparent);
+  font-size: 12px;
+  color: var(--warning, #f59e0b);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ag-cr-conflict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.ag-cr-conflict-item {
+  font-size: 11.5px;
+  color: var(--foreground, currentColor);
+  opacity: 0.88;
+}
+
+.ag-cr-conflict-hint {
+  font-size: 11px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 65%, transparent));
+}
+
+.ag-cr-error-box {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--error, #ef4444) 38%, transparent);
+  background: color-mix(in srgb, var(--error, #ef4444) 9%, transparent);
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--error, #ef4444);
+  word-break: break-word;
+}
+
+/* Плашка невыполненных обязательных зависимостей (requires) на карточке и подстранице мода */
+.ag-cr-dep-box {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ag-cr-dep-box.is-warn {
+  border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 38%, transparent);
+  background: color-mix(in srgb, var(--warning, #f59e0b) 9%, transparent);
+  color: var(--warning, #f59e0b);
+}
+
+.ag-cr-dep-box.is-error {
+  border: 1px solid color-mix(in srgb, var(--error, #ef4444) 40%, transparent);
+  background: color-mix(in srgb, var(--error, #ef4444) 9%, transparent);
+  color: var(--error, #ef4444);
+}
+
+.ag-cr-dep-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  line-height: 1.4;
+}
+
+.ag-cr-dep-enable-btn {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 45%, transparent);
+  color: var(--foreground, currentColor);
+  flex: 0 0 auto;
+}
+
+/* ============================================================================
+   4. Резервный поп-ап настроек мода (legacy fallback)
+   ============================================================================ */
+.ag-cr-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: var(--scrim, rgba(0, 0, 0, 0.44));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.ag-cr-popup {
+  width: min(540px, 100%);
+  max-height: min(82vh, 720px);
+  border-radius: 10px;
+  border: 1px solid var(--card-border, var(--border, color-mix(in srgb, var(--foreground, currentColor) 14%, transparent)));
+  background: var(--popover, var(--background, #18191d));
+  color: var(--popover-foreground, var(--foreground, currentColor));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: inherit;
+}
+
+.ag-cr-popup-head {
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 10%, transparent));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ag-cr-popup-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ag-cr-popup-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 65%, transparent));
+}
+
+.ag-cr-popup-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.ag-cr-popup-foot {
+  padding: 11px 18px;
+  border-top: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 10%, transparent));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ============================================================================
+   5. Подстраница настроек мода и декларативные контролы
+   ============================================================================ */
+.ag-cr-back-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: -6px;
+  margin-bottom: -6px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 65%, transparent));
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ag-cr-back-btn:hover {
+  background: var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 8%, transparent));
+  color: var(--foreground, currentColor);
+}
+
+/* Блок прямоугольных тегов связей под заголовком настроек мода (1 строка на категорию) */
+.ag-cr-relations-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.ag-cr-relations-block.is-collapsed {
+  flex-direction: row;
+  align-items: center;
+}
+
+.ag-cr-relations-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.ag-cr-relations-label {
+  flex: 0 0 82px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 56%, transparent));
+  user-select: none;
+}
+
+.ag-cr-relations-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ag-cr-rel-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.ag-cr-rel-tag.is-clickable {
+  cursor: pointer;
+}
+
+/* Связанный мод установлен и активен: акцентный цвет текущей темы */
+.ag-cr-rel-tag.is-active {
+  background: color-mix(in srgb, var(--primary, #3b82f6) 15%, transparent);
+  border-color: color-mix(in srgb, var(--primary, #3b82f6) 40%, transparent);
+  color: color-mix(in srgb, var(--primary, #3b82f6) 62%, var(--foreground, currentColor));
+}
+
+.ag-cr-rel-tag.is-active.is-clickable:hover {
+  background: color-mix(in srgb, var(--primary, #3b82f6) 24%, transparent);
+  border-color: color-mix(in srgb, var(--primary, #3b82f6) 58%, transparent);
+  color: var(--foreground, currentColor);
+}
+
+/* Связанный мод установлен, но сейчас выключен: приглушённый цвет текущей темы */
+.ag-cr-rel-tag.is-disabled {
+  background: var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 8%, transparent));
+  border-color: var(--border, color-mix(in srgb, var(--foreground, currentColor) 14%, transparent));
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 58%, transparent));
+}
+
+.ag-cr-rel-tag.is-disabled.is-clickable:hover {
+  border-color: var(--card-border, color-mix(in srgb, var(--foreground, currentColor) 28%, transparent));
+  color: var(--foreground, currentColor);
+}
+
+/* Опциональный связанный мод не установлен: полупрозрачный пунктир */
+.ag-cr-rel-tag.is-missing {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border, color-mix(in srgb, var(--foreground, currentColor) 18%, transparent));
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 48%, transparent));
+  opacity: 0.72;
+}
+
+/* Обязательная зависимость (requires) установлена, но выключена: предупреждающий цвет темы */
+.ag-cr-rel-tag.is-req-warn {
+  background: color-mix(in srgb, var(--warning, #f59e0b) 14%, transparent);
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 44%, transparent);
+  color: var(--warning, #f59e0b);
+}
+
+.ag-cr-rel-tag.is-req-warn.is-clickable:hover {
+  background: color-mix(in srgb, var(--warning, #f59e0b) 22%, transparent);
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 62%, transparent);
+}
+
+/* Обязательная зависимость (requires) не установлена или упала с ошибкой: цвет ошибки темы */
+.ag-cr-rel-tag.is-req-missing {
+  background: color-mix(in srgb, var(--error, #ef4444) 14%, transparent);
+  border-color: color-mix(in srgb, var(--error, #ef4444) 46%, transparent);
+  color: var(--error, #ef4444);
+}
+
+.ag-cr-relations-toggle {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent));
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ag-cr-relations-toggle:hover {
+  background: var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 8%, transparent));
+  color: var(--foreground, currentColor);
+}
+
+/* Всплывающая подсказка для тегов связей (fixed в document.body, чтобы не обрезаться скроллом) */
+.ag-cr-rel-tooltip {
+  position: fixed;
+  z-index: 2147483600;
+  max-width: 280px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border, var(--border, color-mix(in srgb, var(--foreground, currentColor) 18%, transparent)));
+  background: var(--popover, var(--background, #1c1917));
+  color: var(--popover-foreground, var(--foreground, currentColor));
+  box-shadow: var(--glass-shadow, 0 12px 30px rgba(0, 0, 0, 0.44));
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.ag-cr-rel-tooltip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ag-cr-rel-tooltip-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--popover-foreground, var(--foreground, currentColor));
+}
+
+.ag-cr-rel-tooltip-status {
+  font-size: 11px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 62%, transparent));
+  white-space: nowrap;
+}
+
+.ag-cr-rel-tooltip-reason {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--popover-foreground, var(--foreground, currentColor)) 86%, transparent);
+}
+
+.ag-cr-rel-tooltip-hint {
+  font-size: 10.5px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent));
+}
+
+/* ============================================================================
+   5.5. Подстраница «Каталог модов» и кнопки управления обновлениями
+   ============================================================================ */
+
+.ag-cr-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ag-cr-custom-settings-host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ag-cr-update-pill {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-color: color-mix(in srgb, var(--primary, #3b82f6) 45%, transparent);
+  background: color-mix(in srgb, var(--primary, #3b82f6) 13%, transparent);
+  color: color-mix(in srgb, var(--primary, #3b82f6) 72%, var(--foreground, currentColor));
+  margin-right: 4px;
+}
+
+.ag-cr-update-pill:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary, #3b82f6) 22%, transparent);
+  border-color: color-mix(in srgb, var(--primary, #3b82f6) 65%, transparent);
+}
+
+.ag-cr-catalog-panel {
+  padding: 12px 14px;
+  border-radius: var(--ag-cr-card-radius, 8px);
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent));
+  background: color-mix(in srgb, var(--foreground, currentColor) 2.5%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ag-cr-catalog-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ag-cr-catalog-panel-title {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-catalog-url-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ag-cr-catalog-url-input {
+  flex: 1 1 240px;
+  min-width: 180px;
+  height: 30px;
+  box-sizing: border-box;
+}
+
+.ag-cr-catalog-path-input {
+  flex: 0 1 210px;
+  min-width: 150px;
+  height: 30px;
+  box-sizing: border-box;
+}
+
+.ag-cr-catalog-sources-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ag-cr-catalog-source-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 10%, transparent));
+  background: var(--background, transparent);
+}
+
+.ag-cr-catalog-source-url {
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 72%, transparent));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-cr-catalog-author {
+  font-size: 11px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 58%, transparent));
+}
+
+.ag-cr-catalog-relations {
+  margin-top: 4px;
+}
+
+.ag-cr-catalog-actions {
+  gap: 6px;
+  align-items: center;
+}
+
+.ag-cr-catalog-installed-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary, #3b82f6) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary, #3b82f6) 32%, transparent);
+  color: color-mix(in srgb, var(--primary, #3b82f6) 66%, var(--foreground, currentColor));
+  font-size: 11.5px;
+  font-weight: 500;
+  user-select: none;
+}
+
+.ag-cr-catalog-dep-hint {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 66%, transparent));
+}
+
+.ag-cr-catalog-dep-warn {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--error, #ef4444);
+}
+
+.ag-cr-settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ag-cr-settings-group + .ag-cr-settings-group {
+  margin-top: 10px;
+}
+
+.ag-cr-field-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ag-cr-field-section-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-field-section-desc {
+  font-size: 12px;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 60%, transparent));
+}
+
+.ag-cr-settings-card {
+  border-radius: var(--ag-cr-card-radius, 8px);
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent));
+  background: transparent;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ag-cr-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+}
+
+.ag-cr-field + .ag-cr-field {
+  border-top: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 10%, transparent));
+}
+
+.ag-cr-field.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+
+.ag-cr-field-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ag-cr-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-field-desc {
+  font-size: 12px;
+  line-height: 1.42;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 60%, transparent));
+}
+
+.ag-cr-field-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+/* Минималистичный ползунок в стиле Antigravity: заливка прогресса задаётся через --ag-cr-pct */
+.ag-cr-slider-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ag-cr-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 128px;
+  height: 4px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--primary, #3b82f6) 0%,
+    var(--primary, #3b82f6) var(--ag-cr-pct, 50%),
+    color-mix(in srgb, var(--foreground, currentColor) 16%, transparent) var(--ag-cr-pct, 50%),
+    color-mix(in srgb, var(--foreground, currentColor) 16%, transparent) 100%
+  );
+}
+
+.ag-cr-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid var(--primary, #3b82f6);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.ag-cr-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #3b82f6) 22%, transparent);
+}
+
+.ag-cr-slider-val {
+  min-width: 40px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 75%, transparent));
+}
+
+.ag-cr-select,
+.ag-cr-select-trigger,
+.ag-cr-input,
+.ag-cr-textarea {
+  border-radius: 6px;
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 14%, transparent));
+  background: var(--background, transparent);
+  color: var(--foreground, currentColor);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ag-cr-select,
+.ag-cr-input {
+  height: 28px;
+  padding: 0 9px;
+}
+
+.ag-cr-select-trigger {
+  height: 28px;
+  min-width: 152px;
+  padding: 0 8px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.ag-cr-select-trigger:hover {
+  border-color: var(--card-border, color-mix(in srgb, var(--foreground, currentColor) 26%, transparent));
+  background: color-mix(in srgb, var(--secondary, var(--foreground, currentColor)) 36%, var(--background, transparent));
+}
+
+.ag-cr-select-trigger:focus-visible,
+.ag-cr-select-trigger.is-open {
+  border-color: var(--primary, var(--link, var(--foreground, currentColor)));
+}
+
+.ag-cr-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-cr-select-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 65%, transparent));
+  transition: transform 140ms ease, color 120ms ease;
+  flex: 0 0 auto;
+}
+
+.ag-cr-select-trigger.is-open .ag-cr-select-chev {
+  transform: rotate(180deg);
+  color: var(--primary, var(--foreground, currentColor));
+}
+
+/* Выпадающий список рендерится fixed-меню в document.body поверх модалки,
+   чтобы не обрезаться границами контейнера с overflow-y: auto. */
+.ag-cr-select-menu {
+  position: fixed;
+  z-index: 2147483500;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border, var(--border, color-mix(in srgb, var(--foreground, currentColor) 18%, transparent)));
+  background: var(--popover, var(--background, #1c1917));
+  color: var(--popover-foreground, var(--foreground, currentColor));
+  box-shadow: var(--glass-shadow, 0 14px 36px rgba(0, 0, 0, 0.48));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.ag-cr-select-opt {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px 4px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--popover-foreground, var(--foreground, currentColor));
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  transition: background-color 90ms ease, color 90ms ease;
+}
+
+.ag-cr-select-opt.is-selected {
+  font-weight: 550;
+  background: color-mix(in srgb, var(--primary, var(--foreground, currentColor)) 12%, transparent);
+}
+
+.ag-cr-select-opt.is-focused,
+.ag-cr-select-opt:hover {
+  background: color-mix(in srgb, var(--primary, var(--foreground, currentColor)) 22%, var(--secondary, transparent));
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-select-opt-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-cr-select-opt-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--primary, var(--foreground, currentColor));
+}
+
+.ag-cr-textarea {
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 10px;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.ag-cr-select:focus,
+.ag-cr-input:focus,
+.ag-cr-textarea:focus {
+  border-color: var(--primary, var(--link, var(--foreground, currentColor)));
+}
+
+.ag-cr-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent));
+  background: transparent;
+  gap: 2px;
+}
+
+.ag-cr-seg-btn {
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 9px;
+  background: transparent;
+  color: var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 65%, transparent));
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ag-cr-seg-btn:hover:not(.is-active) {
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-seg-btn.is-active {
+  background: var(--sidebar-secondary, var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent)));
+  color: var(--foreground, currentColor);
+  font-weight: 550;
+}
+
+.ag-cr-color-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ag-cr-color-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 16%, transparent));
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ag-cr-hotkey-btn {
+  min-width: 106px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border, color-mix(in srgb, var(--foreground, currentColor) 14%, transparent));
+  background: transparent;
+  color: var(--foreground, currentColor);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.ag-cr-hotkey-btn.is-recording {
+  border-color: var(--primary, #3b82f6);
+  color: var(--primary, #3b82f6);
+}
+
+/* ============================================================================
+   6. UI-слоты платформы (подвал сайдбара и полноразмерные страницы сайдбара)
+   ============================================================================ */
+.ag-cr-sidebar-footer-host {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ag-cr-sidebar-page-nav {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.ag-cr-sidebar-page-btn {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ag-cr-sb-icon-gap, 9px);
+  min-height: var(--ag-cr-sb-h, 30px);
+  padding: var(--ag-cr-sb-pad-t, 6px) var(--ag-cr-sb-pad-r, 10px) var(--ag-cr-sb-pad-b, 6px) var(--ag-cr-sb-pad-l, 10px);
+  border: 0;
+  border-radius: var(--ag-cr-sb-radius, 8px);
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground, currentColor) 68%, var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent)));
+  font-family: inherit;
+  font-size: var(--ag-cr-sb-size, 13px);
+  font-weight: var(--ag-cr-sb-weight, 400);
+  line-height: var(--ag-cr-sb-lh, 1.35);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ag-cr-sidebar-page-btn svg {
+  flex: 0 0 auto;
+  width: var(--ag-cr-sb-icon-size, 15px);
+  height: var(--ag-cr-sb-icon-size, 15px);
+  color: currentColor;
+  opacity: 0.78;
+}
+
+.ag-cr-sidebar-page-btn:hover {
+  background: var(--sidebar-muted, var(--muted, color-mix(in srgb, var(--foreground, currentColor) 7%, transparent)));
+  color: var(--foreground, currentColor);
+}
+
+.ag-cr-sidebar-page-btn.is-active,
+.ag-cr-sidebar-page-btn.is-active:hover {
+  background: var(--sidebar-secondary, var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent)));
+  color: var(--foreground, currentColor);
+  font-weight: 500;
+}
+
+.ag-cr-sidebar-page-btn:hover svg,
+.ag-cr-sidebar-page-btn.is-active svg {
+  opacity: 1;
+}
+
+/* Снимаем активный фон нативного пункта сайдбара (Plugins/Automations/чата),
+   пока открыта страница нашего мода. */
+[data-ag-cr-page-open="1"] [data-ag-cr-sb-muted-active="1"]:not(:hover) {
+  background: transparent !important;
+}
+
+.ag-cr-sidebar-page-host {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: var(--shell, var(--background, #161618));
+  color: var(--foreground, currentColor);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ag-cr-sidebar-page-spacer {
+  flex: 0 0 auto;
+  height: var(--ag-cr-page-inset-top, 0px);
+  width: 100%;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+/* Возвращаем перетаскивание окна Electron в верхней полосе отступа над страницей мода */
+.ag-cr-sidebar-page-host[data-ag-cr-page-drag="1"] .ag-cr-sidebar-page-spacer {
+  -webkit-app-region: drag;
+}
+
+.ag-cr-sidebar-page-body {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  align-self: stretch;
+  width: auto;
+  box-sizing: border-box;
+  margin: 0 var(--ag-cr-page-inset-right, 0px) var(--ag-cr-page-inset-bottom, 0px) var(--ag-cr-page-inset-left, 0px);
+  border-radius: var(--ag-cr-page-radius, 12px);
+  background: var(--background, #161618);
+  overflow: hidden;
+}
+
+/* В рамочном режиме (framed="1") копируем рамку и скругление основного листа Antigravity */
+.ag-cr-sidebar-page-host[data-ag-cr-page-framed="1"] .ag-cr-sidebar-page-body {
+  border: var(--ag-cr-page-border-w, 1px) var(--ag-cr-page-border-style, solid) var(--card-border, var(--border, color-mix(in srgb, var(--foreground, currentColor) 8%, transparent)));
+}
+
+/* Безрамочный режим (framed="0") — для узких вложенных контейнеров без внешнего отступа */
+.ag-cr-sidebar-page-host[data-ag-cr-page-framed="0"] .ag-cr-sidebar-page-body {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: inherit;
+}
+
+.ag-cr-sidebar-page-mount {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}

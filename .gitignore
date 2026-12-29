@@ -1,0 +1,9 @@
+# Локальная папка разработки модов (моды публикуются отдельно в Antigravity-creative-mods)
+mods/
+
+# Служебные файлы ОС и редакторов
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.tmp-*

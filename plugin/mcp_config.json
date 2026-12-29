@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "antigravity-creative-host": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/host/mcp-host.mjs"
+      ],
+      "env": {
+        "AG_CREATIVE_PLUGIN_ROOT": "${PLUGIN_ROOT}",
+        "AG_CREATIVE_PLUGIN_DATA": "${PLUGIN_DATA}"
+      }
+    }
+  }
+}
