@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="ember">
+<html lang="ru">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="./site.css" />
 </head>
 <body>
-  <!-- Живые пиксельные крылья огня (видны в режимах Pixel Ember и Extra High) -->
+  <!-- Живые пиксельные крылья огня в стиле Pixel Ember -->
   <div class="fire-stage" aria-hidden="true">
     <canvas id="fireCanvasLeft" class="fire-canvas fire-canvas-left"></canvas>
     <canvas id="fireCanvasRight" class="fire-canvas fire-canvas-right"></canvas>
@@ -48,12 +48,6 @@
       </nav>
 
       <div class="topbar-controls">
-        <div class="theme-switcher" role="group" aria-label="Переключатель стиля">
-          <button type="button" class="theme-btn" data-theme-option="dark" data-i18n="themeDark">Тёмная</button>
-          <button type="button" class="theme-btn is-active" data-theme-option="ember">Ember</button>
-          <button type="button" class="theme-btn theme-btn-xhigh" data-theme-option="xhigh">Extra High</button>
-        </div>
-
         <button type="button" id="langToggleBtn" class="icon-pill" title="Switch language">EN</button>
 
         <a
@@ -90,15 +84,6 @@
         <div class="hero-actions">
           <a href="#install" class="btn btn-primary" data-i18n="heroInstallBtn">Установить за 10 секунд</a>
           <a href="#mods" class="btn btn-secondary" data-i18n="heroModsBtn">Посмотреть моды</a>
-        </div>
-
-        <div class="hero-theme-hint">
-          <span class="hint-label" data-i18n="heroTryTheme">Попробуйте тему прямо на сайте:</span>
-          <div class="hero-theme-pills">
-            <button type="button" class="mini-pill" data-theme-option="dark" data-i18n="themeDarkFull">Стандартная тёмная</button>
-            <button type="button" class="mini-pill is-active" data-theme-option="ember">Pixel Ember</button>
-            <button type="button" class="mini-pill mini-pill-xhigh" data-theme-option="xhigh" data-i18n="themeXhighFull">Перегрев Extra High</button>
-          </div>
         </div>
 
         <!-- Интерактивное окно предпросмотра скриншотов -->

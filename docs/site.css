@@ -1,17 +1,13 @@
 /* ============================================================================
    Antigravity Creative — Стили официального лендинга (GitHub Pages)
-   Поддерживает мгновенное живое переключение 3 тем прямо на странице:
-   - data-theme="dark"  (строгая стандартная тёмная тема Antigravity)
-   - data-theme="ember" (тёплая огненная палитра Pixel Ember + живой пиксельный огонь)
-   - data-theme="xhigh" (режим перегрева Extra High с фиолетово-розовой плазмой)
+   Тёплая угольно-огненная палитра в стиле Pixel Ember + живые пиксельные крылья огня.
    ============================================================================ */
 
 /* ============================================================================
-   1. Цветовые токены 3 живых режимов темы
+   1. Цветовые токены Pixel Ember
    ============================================================================ */
 
-:root,
-html[data-theme="ember"] {
+:root {
   color-scheme: dark;
   --bg: #16120e;
   --bg-elevated: #201a15;
@@ -36,52 +32,6 @@ html[data-theme="ember"] {
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-}
-
-html[data-theme="xhigh"] {
-  color-scheme: dark;
-  --bg: #161114;
-  --bg-elevated: #21181e;
-  --bg-subtle: #2c1f28;
-  --bg-topbar: rgba(22, 17, 20, 0.84);
-  --fg: #fff1f7;
-  --fg-muted: #bfa3b5;
-  --fg-subtle: #8d7284;
-  --rim: rgba(255, 255, 255, 0.11);
-  --border: rgba(224, 96, 176, 0.28);
-  --border-strong: rgba(230, 108, 184, 0.5);
-  --accent: #fa8616;
-  --accent-hover: #ff9c3b;
-  --accent-fg: #161114;
-  --accent-soft: rgba(224, 96, 176, 0.16);
-  --accent-glow: rgba(212, 74, 166, 0.34);
-  --hero-glow-1: rgba(204, 62, 152, 0.28);
-  --hero-glow-2: rgba(250, 134, 22, 0.16);
-  --code-bg: #120d10;
-  --success: #a9dc52;
-}
-
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #121316;
-  --bg-elevated: #1a1c21;
-  --bg-subtle: #23262d;
-  --bg-topbar: rgba(18, 19, 22, 0.84);
-  --fg: #f2f4f8;
-  --fg-muted: #9aa2b1;
-  --fg-subtle: #6d7585;
-  --rim: rgba(255, 255, 255, 0.1);
-  --border: rgba(255, 255, 255, 0.11);
-  --border-strong: rgba(255, 255, 255, 0.22);
-  --accent: #f2f4f8;
-  --accent-hover: #ffffff;
-  --accent-fg: #121316;
-  --accent-soft: rgba(255, 255, 255, 0.08);
-  --accent-glow: rgba(120, 162, 255, 0.16);
-  --hero-glow-1: rgba(102, 148, 255, 0.14);
-  --hero-glow-2: rgba(160, 180, 255, 0.07);
-  --code-bg: #0d0e11;
-  --success: #7ee787;
 }
 
 /* ============================================================================
@@ -140,11 +90,6 @@ button {
   pointer-events: none;
   overflow: hidden;
   opacity: 0.92;
-  transition: opacity 280ms ease;
-}
-
-html[data-theme="dark"] .fire-stage {
-  opacity: 0;
 }
 
 .fire-canvas {
@@ -243,44 +188,6 @@ footer {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-.theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  gap: 2px;
-}
-
-.theme-btn {
-  border: 0;
-  background: transparent;
-  color: var(--fg-muted);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
-  white-space: nowrap;
-}
-
-.theme-btn:hover {
-  color: var(--fg);
-}
-
-.theme-btn.is-active {
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-
-.theme-btn-xhigh.is-active {
-  background: linear-gradient(135deg, #fa8616 0%, #d84ca8 100%);
-  color: #ffffff;
-  box-shadow: 0 0 14px rgba(216, 76, 168, 0.45);
 }
 
 .icon-pill {
@@ -410,52 +317,6 @@ footer {
 .btn-secondary:hover {
   background: var(--bg-subtle);
   border-color: var(--border-strong);
-}
-
-.hero-theme-hint {
-  margin-top: 22px;
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font-size: 12.5px;
-  color: var(--fg-subtle);
-}
-
-.hero-theme-pills {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-
-.mini-pill {
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--fg-muted);
-  font-size: 12px;
-  font-weight: 500;
-  padding: 4px 11px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
-}
-
-.mini-pill:hover {
-  color: var(--fg);
-  border-color: var(--border-strong);
-}
-
-.mini-pill.is-active {
-  background: var(--accent-soft);
-  border-color: var(--border-strong);
-  color: var(--fg);
-}
-
-.mini-pill-xhigh.is-active {
-  border-color: rgba(224, 96, 176, 0.65);
-  color: #ffd3ef;
 }
 
 /* Окно витрины со скриншотами */

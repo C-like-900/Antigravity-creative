@@ -1,8 +1,7 @@
 // ============================================================================
 // Antigravity Creative — Интерактивная логика официального сайта (GitHub Pages)
 // Без фреймворков и без сборки:
-// - переключение 3 тем на лету (Тёмная / Pixel Ember / Extra High);
-// - лёгкий 2D-симулятор пиксельного огня по краям экрана (Bayer 4x4 + искры);
+// - лёгкий 2D-симулятор пиксельного огня Pixel Ember по краям экрана (Bayer 4x4 + искры);
 // - переключение RU / EN с автоопределением языка браузера;
 // - живая загрузка каталога модов из catalog.json и последнего релиза ядра;
 // - интерактивные вкладки превью, Lightbox и копирование команд установки.
@@ -20,7 +19,6 @@
   const LATEST_RELEASE_API_URL = 'https://api.github.com/repos/C-like-900/Antigravity-creative/releases/latest';
   const MODS_SCREENSHOT_BASE_URL = 'https://raw.githubusercontent.com/C-like-900/Antigravity-creative-mods/main/assets/screenshots/';
 
-  const STORAGE_THEME_KEY = 'ag-creative-site-theme';
   const STORAGE_LANG_KEY = 'ag-creative-site-lang';
 
   const HERO_PREVIEWS = {
@@ -203,16 +201,12 @@
       navMods: 'Моды',
       navInstall: 'Установка',
       navAuthors: 'Свой мод',
-      themeDark: 'Тёмная',
-      themeDarkFull: 'Стандартная тёмная',
-      themeXhighFull: 'Перегрев Extra High',
       heroEyebrow: '0 токенов контекста · 0 зависимостей · Windows, macOS, Linux',
       heroTitle: 'Моды и живые темы для Google Antigravity',
       heroSubtitle:
         'Меняйте оформление приложения, отслеживайте квоты и расход токенов, переключайте аккаунты и добавляйте новые функции прямо в нативный интерфейс — в один клик из настроек.',
       heroInstallBtn: 'Установить за 10 секунд',
       heroModsBtn: 'Посмотреть моды',
-      heroTryTheme: 'Попробуйте тему прямо на сайте:',
       tabAccounts: 'Аккаунты',
       tabTokens: 'Токены',
       tabCatalog: 'Каталог модов',
@@ -285,16 +279,12 @@
       navMods: 'Mods',
       navInstall: 'Install',
       navAuthors: 'Build a Mod',
-      themeDark: 'Dark',
-      themeDarkFull: 'Standard Dark',
-      themeXhighFull: 'Extra High Overheat',
       heroEyebrow: '0 context tokens · 0 dependencies · Windows, macOS, Linux',
       heroTitle: 'Mods & Live Themes for Google Antigravity',
       heroSubtitle:
         'Customize the look of Antigravity, track quotas and token usage, switch accounts, and add workflow tools directly inside the native UI — installed in one click from Settings.',
       heroInstallBtn: 'Install in 10 Seconds',
       heroModsBtn: 'Browse Mods',
-      heroTryTheme: 'Try live themes right on this page:',
       tabAccounts: 'Accounts',
       tabTokens: 'Token Usage',
       tabCatalog: 'Mod Catalog',
@@ -368,7 +358,6 @@
   // ==========================================================================
 
   const pageState = {
-    theme: detectInitialTheme(),
     lang: detectInitialLang(),
     activePreviewKey: 'pixel-ember',
     activeFilter: 'all',
@@ -376,18 +365,6 @@
     mods: FALLBACK_CATALOG_MODS.slice(),
     isLiveCatalogLoaded: false,
   };
-
-  function detectInitialTheme() {
-    try {
-      const savedTheme = localStorage.getItem(STORAGE_THEME_KEY);
-      if (savedTheme === 'dark' || savedTheme === 'ember' || savedTheme === 'xhigh') {
-        return savedTheme;
-      }
-    } catch {
-      // Доступ к localStorage может быть ограничен в приватном режиме
-    }
-    return 'ember';
-  }
 
   function detectInitialLang() {
     try {
@@ -416,31 +393,8 @@
   }
 
   // ==========================================================================
-  // 4. Переключение темы и локализации
+  // 4. Переключение локализации (RU / EN)
   // ==========================================================================
-
-  function applyTheme(nextTheme) {
-    if (nextTheme !== 'dark' && nextTheme !== 'ember' && nextTheme !== 'xhigh') {
-      return;
-    }
-    pageState.theme = nextTheme;
-    document.documentElement.setAttribute('data-theme', nextTheme);
-
-    try {
-      localStorage.setItem(STORAGE_THEME_KEY, nextTheme);
-    } catch {
-      // Игнорируем ограничение записи в localStorage
-    }
-
-    document.querySelectorAll('[data-theme-option]').forEach((buttonElement) => {
-      const isMatch = buttonElement.getAttribute('data-theme-option') === nextTheme;
-      buttonElement.classList.toggle('is-active', isMatch);
-    });
-
-    if (pixelFireController) {
-      pixelFireController.setTheme(nextTheme);
-    }
-  }
 
   function applyLanguage(nextLang) {
     if (nextLang !== 'ru' && nextLang !== 'en') {
@@ -776,25 +730,25 @@
   }
 
   // ==========================================================================
-  // 7. Лёгкий 2D-движок пиксельного огня по бокам экрана (Ember / Extra High)
+  // 7. Лёгкий 2D-движок пиксельного огня Pixel Ember по бокам экрана
   // ==========================================================================
 
-  function createPixelFireController() {
+  function startPixelFire() {
     const leftCanvas = document.getElementById('fireCanvasLeft');
     const rightCanvas = document.getElementById('fireCanvasRight');
     if (!leftCanvas || !rightCanvas) {
-      return null;
+      return;
     }
 
     const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
-      return null;
+      return;
     }
 
     const leftContext = leftCanvas.getContext('2d');
     const rightContext = rightCanvas.getContext('2d');
     if (!leftContext || !rightContext) {
-      return null;
+      return;
     }
 
     const PIXEL_SIZE = 7;
@@ -819,17 +773,6 @@
       [255, 178, 42, 255],
     ];
 
-    const OVERHEAT_RIM_PALETTE = [
-      [0, 0, 0, 0],
-      [72, 18, 66, 145],
-      [124, 28, 104, 205],
-      [182, 48, 138, 235],
-      [228, 78, 92, 248],
-      [248, 126, 28, 255],
-      [255, 186, 52, 255],
-    ];
-
-    let activeTheme = pageState.theme;
     let wingCols = 0;
     let wingRows = 0;
     let animationFrameId = 0;
@@ -879,19 +822,18 @@
       return (waveA * 0.46 + waveB * 0.32 + waveC * 0.22) * 0.5 + 0.5;
     }
 
-    function updateSparks(isOverheat) {
-      const maxSparks = isOverheat ? 26 : 12;
-      if (sparks.length < maxSparks && Math.random() < (isOverheat ? 0.52 : 0.25)) {
+    function updateSparks() {
+      const maxSparks = 14;
+      if (sparks.length < maxSparks && Math.random() < 0.28) {
         const isLeft = Math.random() < 0.5;
         sparks.push({
           isLeft,
-          x: 1 + Math.random() * Math.max(3, wingCols * (isOverheat ? 0.42 : 0.24)),
+          x: 1 + Math.random() * Math.max(3, wingCols * 0.26),
           y: Math.random() * wingRows,
-          vx: (0.08 + Math.random() * 0.22) * (isOverheat ? 1.45 : 1),
+          vx: 0.08 + Math.random() * 0.22,
           vy: -(0.18 + Math.random() * 0.35),
           life: 1,
           decay: 0.016 + Math.random() * 0.022,
-          isViolet: isOverheat && Math.random() < 0.52,
         });
       }
 
@@ -906,11 +848,11 @@
       }
     }
 
-    function renderWing(imageData, isLeftWing, isOverheat) {
+    function renderWing(imageData, isLeftWing) {
       const pixels = imageData.data;
       pixels.fill(0);
 
-      const maxReach = isOverheat ? 0.78 : 0.52;
+      const maxReach = 0.56;
       const maxPaletteIndex = EMBER_PALETTE.length - 1;
 
       for (let y = 0; y < wingRows; y += 1) {
@@ -929,8 +871,8 @@
             continue;
           }
 
-          // Степень 1.18 даёт сочное красно-оранжевое ядро и редкие золотые языки вместо сплошного жёлтого края
-          const shapedHeat = Math.pow(Math.min(1, rawHeat), 1.18) * (isOverheat ? 0.94 : 0.84);
+          // Степень 1.18 даёт сочное красно-оранжевое ядро и редкие золотые языки
+          const shapedHeat = Math.pow(Math.min(1, rawHeat), 1.18) * 0.88;
           const bayerThreshold = (BAYER_4X4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
           const scaled = shapedHeat * maxPaletteIndex;
           const lowIndex = Math.floor(scaled);
@@ -941,8 +883,7 @@
             continue;
           }
 
-          const useOverheatRim = isOverheat && paletteIndex <= 4 && normDist > reach * 0.34;
-          const rgba = useOverheatRim ? OVERHEAT_RIM_PALETTE[paletteIndex] : EMBER_PALETTE[paletteIndex];
+          const rgba = EMBER_PALETTE[paletteIndex];
           const offset = (y * wingCols + x) * 4;
           pixels[offset] = rgba[0];
           pixels[offset + 1] = rgba[1];
@@ -962,21 +903,15 @@
           continue;
         }
         const offset = (pixelY * wingCols + pixelX) * 4;
-        if (spark.isViolet) {
-          pixels[offset] = 224;
-          pixels[offset + 1] = 104;
-          pixels[offset + 2] = 216;
-        } else {
-          pixels[offset] = 255;
-          pixels[offset + 1] = 198;
-          pixels[offset + 2] = 64;
-        }
+        pixels[offset] = 255;
+        pixels[offset + 1] = 198;
+        pixels[offset + 2] = 64;
         pixels[offset + 3] = Math.round(Math.min(1, spark.life * 1.4) * 255);
       }
     }
 
     function stepFrame(timestampMs) {
-      if (activeTheme === 'dark' || document.hidden || wingCols === 0) {
+      if (document.hidden || wingCols === 0) {
         animationFrameId = 0;
         return;
       }
@@ -987,17 +922,16 @@
       }
       lastFrameTimeMs = timestampMs;
 
-      const isOverheat = activeTheme === 'xhigh';
-      simTimeSeconds += isOverheat ? 0.055 : 0.036;
-      updateSparks(isOverheat);
-      renderWing(leftImageData, true, isOverheat);
-      renderWing(rightImageData, false, isOverheat);
+      simTimeSeconds += 0.036;
+      updateSparks();
+      renderWing(leftImageData, true);
+      renderWing(rightImageData, false);
       leftContext.putImageData(leftImageData, 0, 0);
       rightContext.putImageData(rightImageData, 0, 0);
     }
 
     function ensureRunning() {
-      if (activeTheme === 'dark' || document.hidden || wingCols === 0) {
+      if (document.hidden || wingCols === 0) {
         if (animationFrameId) {
           window.cancelAnimationFrame(animationFrameId);
           animationFrameId = 0;
@@ -1019,30 +953,13 @@
     });
 
     ensureRunning();
-
-    return {
-      setTheme(nextTheme) {
-        activeTheme = nextTheme;
-        sparks.length = 0;
-        ensureRunning();
-      },
-    };
   }
 
   // ==========================================================================
   // 8. Инициализация обработчиков событий
   // ==========================================================================
 
-  let pixelFireController = null;
-
   function bindEventListeners() {
-    // Кнопки живого переключения темы (в шапке и в Hero)
-    document.querySelectorAll('[data-theme-option]').forEach((buttonElement) => {
-      buttonElement.addEventListener('click', () => {
-        applyTheme(buttonElement.getAttribute('data-theme-option'));
-      });
-    });
-
     // Кнопка переключения языка RU / EN
     const langToggleBtn = document.getElementById('langToggleBtn');
     if (langToggleBtn) {
@@ -1156,9 +1073,8 @@
     });
   }
 
-  pixelFireController = createPixelFireController();
+  startPixelFire();
   bindEventListeners();
-  applyTheme(pageState.theme);
   applyLanguage(pageState.lang);
   loadLiveCatalog();
   loadLatestCoreRelease();
