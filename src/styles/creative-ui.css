@@ -9,6 +9,8 @@
    ============================================================================ */
 .ag-cr-settings-nav {
   margin-top: 18px;
+  /* Заметный нижний отступ отделяет наш раздел от нативной кнопки «Отправить отзыв» при появлении скролла */
+  margin-bottom: 24px;
   width: 100%;
   box-sizing: border-box;
   display: flex;
@@ -1549,9 +1551,21 @@
   overflow: hidden;
 }
 
-/* В рамочном режиме (framed="1") копируем рамку и скругление основного листа Antigravity */
+/* В рамочном режиме (framed="1") повторяем нативную тонкую кромку листа Antigravity
+   (`::after` с `box-shadow: inset 0 0 0 0.5px var(--card-edge)`), а не `--card-border`,
+   который в темах вроде Pixel Ember задаётся ярким акцентным цветом карточек. */
 .ag-cr-sidebar-page-host[data-ag-cr-page-framed="1"] .ag-cr-sidebar-page-body {
-  border: var(--ag-cr-page-border-w, 1px) var(--ag-cr-page-border-style, solid) var(--card-border, var(--border, color-mix(in srgb, var(--foreground, currentColor) 8%, transparent)));
+  border: 0;
+}
+
+.ag-cr-sidebar-page-host[data-ag-cr-page-framed="1"] .ag-cr-sidebar-page-body::after {
+  content: "";
+  position: absolute;
+  z-index: 45;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--ag-cr-page-rim-w, 0.5px) var(--card-edge, color-mix(in srgb, var(--foreground, currentColor) 10%, transparent));
+  pointer-events: none;
 }
 
 /* Безрамочный режим (framed="0") — для узких вложенных контейнеров без внешнего отступа */

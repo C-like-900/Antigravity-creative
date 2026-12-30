@@ -173,7 +173,7 @@
     /(?:^|[^\p{L}\p{N}])(?:Environments|Окружения|Среды)(?=$|[^\p{L}\p{N}])/iu,
     /(?:^|[^\p{L}\p{N}])(?:Customizations?|Кастомизация)(?=$|[^\p{L}\p{N}])/iu,
     /(?:^|[^\p{L}\p{N}])(?:Account|Аккаунт)(?=$|[^\p{L}\p{N}])/iu,
-    /(?:^|[^\p{L}\p{N}])(?:Give Feedback|Обратная связь)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Give Feedback|Send Feedback|Обратная связь|Отправить отзыв)(?=$|[^\p{L}\p{N}])/iu,
   ];
 
   const OTHER_SETTINGS_SECTIONS_RE =
@@ -497,8 +497,8 @@
       ).filter((element) => !element.closest?.('[data-ag-cr-owned="1"]'));
 
       const feedbackElement =
-        findSmallestElementMatchingText(leftButtons, /^(?:give feedback|обратная связь)$/i) ||
-        findSmallestElementMatchingText(allLeftElements, /^(?:give feedback|обратная связь)$/i);
+        findSmallestElementMatchingText(leftButtons, /^(?:give feedback|send feedback|обратная связь|отправить отзыв)$/i) ||
+        findSmallestElementMatchingText(allLeftElements, /^(?:give feedback|send feedback|обратная связь|отправить отзыв)$/i);
       const notInProjectLabel = findSmallestElementMatchingText(allLeftElements, /^(?:not in project|без проекта|вне проекта)$/i);
       const systemLabel = findSmallestElementMatchingText(allLeftElements, /^(?:system|система|preferences|параметры|настройки)$/i);
       const browserButton = findSmallestElementMatchingText(leftButtons, /^(?:browser|браузер)$/i);
@@ -531,7 +531,7 @@
         if (
           !buttonText ||
           /@/.test(buttonText) ||
-          /^(?:give feedback|обратная связь|back|назад|sign out|выйти)$/i.test(buttonText)
+          /^(?:give feedback|send feedback|обратная связь|отправить отзыв|back|назад|sign out|выйти)$/i.test(buttonText)
         ) {
           continue;
         }

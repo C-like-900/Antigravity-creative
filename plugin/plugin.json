@@ -1,7 +1,7 @@
 {
   "name": "antigravity-creative",
   "displayName": "Antigravity Creative",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Clean UI/UX modding platform for Google Antigravity: zero bloat by default, zero context tokens, modular plugins with settings and conflict detection.",
   "logo": "assets/logo.svg"
 }

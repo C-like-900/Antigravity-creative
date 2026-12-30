@@ -643,9 +643,24 @@
           return null;
         }
 
+        let hasPseudoInsetRim = false;
+        if (!cornerSpec.hasInsetShadow) {
+          for (const pseudo of ['::after', '::before']) {
+            const pseudoStyle = getComputedStyle(element, pseudo);
+            if (!pseudoStyle || !pseudoStyle.content || pseudoStyle.content === 'none' || pseudoStyle.content === 'normal') {
+              continue;
+            }
+            if (/inset/i.test(pseudoStyle.boxShadow || '')) {
+              hasPseudoInsetRim = true;
+              break;
+            }
+          }
+        }
+
         const hasBorder =
           (cornerSpec.bt + cornerSpec.brw + cornerSpec.bb + cornerSpec.blw) > 0 ||
           cornerSpec.hasInsetShadow ||
+          hasPseudoInsetRim ||
           isFromPseudoElement;
 
         return {
@@ -1531,14 +1546,36 @@
   }
 
   /**
-   * Считывает только геометрию рамки (ширину и стиль границы), НЕ замораживая вычисленные цвета темы.
+   * Извлекает толщину внутренней кромки из вычисленного `box-shadow` вида
+   * `rgba(...) 0px 0px 0px 0.5px inset` (нативный приём обводки листа Antigravity).
+   */
+  function extractInsetRimWidth(boxShadowValue) {
+    if (!boxShadowValue || boxShadowValue === 'none' || !/inset/i.test(boxShadowValue)) {
+      return '';
+    }
+    const insetMatch = boxShadowValue.match(
+      /0(?:px)?\s+0(?:px)?\s+0(?:px)?\s+([0-9]+(?:\.[0-9]+)?px)\s+inset/i
+    );
+    if (!insetMatch) {
+      return '';
+    }
+    const numericWidth = parseFloat(insetMatch[1]);
+    if (!Number.isFinite(numericWidth) || numericWidth <= 0 || numericWidth > 3) {
+      return '';
+    }
+    return `${numericWidth}px`;
+  }
+
+  /**
+   * Считывает только толщину рамки листа Antigravity (сначала `inset box-shadow` на `::after`/`::before`,
+   * затем обычный `border-width`), НЕ замораживая вычисленные цвета темы.
    */
   function readFrameStroke(frameElement) {
     if (!frameElement || !frameElement.isConnected) {
-      return { borderWidth: '', borderStyle: '' };
+      return { rimWidth: '' };
     }
 
-    const pseudoTargets = [null, '::after', '::before'];
+    const pseudoTargets = ['::after', '::before', null];
     for (let i = 0; i < pseudoTargets.length; i += 1) {
       const pseudo = pseudoTargets[i];
       try {
@@ -1549,20 +1586,26 @@
         if (pseudo && (!computedStyle.content || computedStyle.content === 'none' || computedStyle.content === 'normal')) {
           continue;
         }
+
+        const insetRimWidth = extractInsetRimWidth(computedStyle.boxShadow);
+        if (insetRimWidth) {
+          return { rimWidth: insetRimWidth };
+        }
+
         const topBorderWidth = parseFloat(computedStyle.borderTopWidth) || 0;
         const leftBorderWidth = parseFloat(computedStyle.borderLeftWidth) || 0;
 
         if (topBorderWidth > 0 && computedStyle.borderTopStyle !== 'none' && isVisibleCssColor(computedStyle.borderTopColor)) {
-          return { borderWidth: computedStyle.borderTopWidth, borderStyle: computedStyle.borderTopStyle };
+          return { rimWidth: computedStyle.borderTopWidth };
         }
         if (leftBorderWidth > 0 && computedStyle.borderLeftStyle !== 'none' && isVisibleCssColor(computedStyle.borderLeftColor)) {
-          return { borderWidth: computedStyle.borderLeftWidth, borderStyle: computedStyle.borderLeftStyle };
+          return { rimWidth: computedStyle.borderLeftWidth };
         }
       } catch {
         // Игнорируем ошибку чтения стиля псевдоэлемента
       }
     }
-    return { borderWidth: '', borderStyle: '' };
+    return { rimWidth: '' };
   }
 
   /**
@@ -1577,8 +1620,7 @@
       bottom: cachedChrome?.bottom ?? 0,
       left: cachedChrome?.left ?? 0,
       radius: cachedChrome?.radius ?? 12,
-      borderWidth: cachedChrome?.borderWidth || '1px',
-      borderStyle: cachedChrome?.borderStyle || 'solid',
+      rimWidth: cachedChrome?.rimWidth || '0.5px',
       isTopOfWindow: true,
       framed: true,
     };
@@ -1607,8 +1649,7 @@
           bottom: 0,
           left: 0,
           radius,
-          borderWidth: '',
-          borderStyle: '',
+          rimWidth: '',
           isTopOfWindow: false,
           framed: false,
         };
@@ -1618,8 +1659,7 @@
       let rightInset = cachedChrome?.right ?? 0;
       let bottomInset = cachedChrome?.bottom ?? 0;
       let leftInset = cachedChrome?.left ?? 0;
-      let borderWidth = cachedChrome?.borderWidth || '1px';
-      let borderStyle = cachedChrome?.borderStyle || 'solid';
+      let rimWidth = cachedChrome?.rimWidth || '0.5px';
       let wasMeasuredFromFrame = false;
 
       if (sheetFrame && sheetFrame.rect) {
@@ -1643,9 +1683,8 @@
         }
 
         const stroke = readFrameStroke(sheetFrame.el);
-        if (stroke.borderWidth) {
-          borderWidth = stroke.borderWidth;
-          borderStyle = stroke.borderStyle || 'solid';
+        if (stroke.rimWidth) {
+          rimWidth = stroke.rimWidth;
         }
       }
 
@@ -1710,8 +1749,7 @@
         bottom: bottomInset,
         left: leftInset,
         radius,
-        borderWidth,
-        borderStyle,
+        rimWidth,
         isTopOfWindow: true,
         framed: true,
       };
@@ -1740,15 +1778,10 @@
     hostElement.style.setProperty('--ag-cr-page-inset-left', `${chrome.left}px`);
     hostElement.style.setProperty('--ag-cr-page-radius', `${chrome.radius}px`);
 
-    if (chrome.borderWidth) {
-      hostElement.style.setProperty('--ag-cr-page-border-w', chrome.borderWidth);
+    if (chrome.rimWidth) {
+      hostElement.style.setProperty('--ag-cr-page-rim-w', chrome.rimWidth);
     } else {
-      hostElement.style.removeProperty('--ag-cr-page-border-w');
-    }
-    if (chrome.borderStyle) {
-      hostElement.style.setProperty('--ag-cr-page-border-style', chrome.borderStyle);
-    } else {
-      hostElement.style.removeProperty('--ag-cr-page-border-style');
+      hostElement.style.removeProperty('--ag-cr-page-rim-w');
     }
 
     if (!chrome.framed) {
