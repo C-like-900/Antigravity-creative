@@ -6,6 +6,8 @@
 
 Позволяет менять оформление приложения, добавлять виджеты, дашборды и удобные инструменты прямо в интерфейс Antigravity — без влияния на работу моделей и без лишней нагрузки на контекст.
 
+> **Сайт проекта (обзор, скриншоты, живой каталог и установка в 1 клик):** [c-like-900.github.io/Antigravity-creative](https://c-like-900.github.io/Antigravity-creative/)
+
 <p align="center">
   <img src="./docs/screenshots/creative-mods.png" alt="Раздел Creative Mods в настройках Antigravity" width="880" />
 </p>

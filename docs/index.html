@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="ember">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antigravity Creative — Моды и живые темы для Google Antigravity</title>
+  <meta
+    name="description"
+    content="Менеджер модов и живых тем для Google Antigravity: 0 токенов контекста, установка модов в 1 клик, автообновления и мгновенный откат."
+  />
+  <meta property="og:title" content="Antigravity Creative — Моды и живые темы для Google Antigravity" />
+  <meta
+    property="og:description"
+    content="Меняйте оформление Google Antigravity, добавляйте виджеты, менеджер аккаунтов и аналитику токенов в 1 клик — без траты контекста моделей."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/C-like-900/Antigravity-creative-mods/main/assets/screenshots/pixel-ember.png" />
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./site.css" />
+</head>
+<body>
+  <!-- Живые пиксельные крылья огня (видны в режимах Pixel Ember и Extra High) -->
+  <div class="fire-stage" aria-hidden="true">
+    <canvas id="fireCanvasLeft" class="fire-canvas fire-canvas-left"></canvas>
+    <canvas id="fireCanvasRight" class="fire-canvas fire-canvas-right"></canvas>
+  </div>
+
+  <!-- Верхняя фиксированная навигация -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top" aria-label="Antigravity Creative">
+        <img class="brand-logo" src="./logo.svg" alt="" width="30" height="30" />
+        <span class="brand-name">Antigravity Creative</span>
+        <span id="coreVersionBadge" class="version-pill">v1.1.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Навигация">
+        <a href="#features" data-i18n="navFeatures">Возможности</a>
+        <a href="#mods" data-i18n="navMods">Моды</a>
+        <a href="#install" data-i18n="navInstall">Установка</a>
+        <a href="#authors" data-i18n="navAuthors">Свой мод</a>
+      </nav>
+
+      <div class="topbar-controls">
+        <div class="theme-switcher" role="group" aria-label="Переключатель стиля">
+          <button type="button" class="theme-btn" data-theme-option="dark" data-i18n="themeDark">Тёмная</button>
+          <button type="button" class="theme-btn is-active" data-theme-option="ember">Ember</button>
+          <button type="button" class="theme-btn theme-btn-xhigh" data-theme-option="xhigh">Extra High</button>
+        </div>
+
+        <button type="button" id="langToggleBtn" class="icon-pill" title="Switch language">EN</button>
+
+        <a
+          class="icon-pill github-pill"
+          href="https://github.com/C-like-900/Antigravity-creative"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="GitHub"
+          title="GitHub"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.9 1.57 2.35 1.12 2.92.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.02 10.02 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Главный экран (Hero) -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span data-i18n="heroEyebrow">0 токенов контекста · 0 зависимостей · Windows, macOS, Linux</span>
+        </div>
+
+        <h1 class="hero-title" data-i18n="heroTitle">Моды и живые темы для Google Antigravity</h1>
+
+        <p class="hero-subtitle" data-i18n="heroSubtitle">
+          Меняйте оформление приложения, отслеживайте квоты и расход токенов, переключайте аккаунты и добавляйте новые функции прямо в нативный интерфейс — в один клик из настроек.
+        </p>
+
+        <div class="hero-actions">
+          <a href="#install" class="btn btn-primary" data-i18n="heroInstallBtn">Установить за 10 секунд</a>
+          <a href="#mods" class="btn btn-secondary" data-i18n="heroModsBtn">Посмотреть моды</a>
+        </div>
+
+        <div class="hero-theme-hint">
+          <span class="hint-label" data-i18n="heroTryTheme">Попробуйте тему прямо на сайте:</span>
+          <div class="hero-theme-pills">
+            <button type="button" class="mini-pill" data-theme-option="dark" data-i18n="themeDarkFull">Стандартная тёмная</button>
+            <button type="button" class="mini-pill is-active" data-theme-option="ember">Pixel Ember</button>
+            <button type="button" class="mini-pill mini-pill-xhigh" data-theme-option="xhigh" data-i18n="themeXhighFull">Перегрев Extra High</button>
+          </div>
+        </div>
+
+        <!-- Интерактивное окно предпросмотра скриншотов -->
+        <div class="showcase-stage">
+          <div class="showcase-tabs" id="heroTabs" role="tablist" aria-label="Скриншоты интерфейса">
+            <button type="button" class="stage-tab is-active" role="tab" aria-selected="true" data-preview="pixel-ember">Pixel Ember</button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-preview="accounts" data-i18n="tabAccounts">Аккаунты</button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-preview="tokens" data-i18n="tabTokens">Токены</button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-preview="creative-mods">Creative Mods</button>
+            <button type="button" class="stage-tab" role="tab" aria-selected="false" data-preview="mod-catalog" data-i18n="tabCatalog">Каталог модов</button>
+          </div>
+
+          <div class="stage-frame">
+            <div class="stage-frame-bar">
+              <div class="stage-dots" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </div>
+              <div id="heroPreviewCaption" class="stage-caption">Pixel Ember — живая пиксельная тема с режимом перегрева Extra High</div>
+              <button type="button" id="heroZoomBtn" class="stage-zoom-btn" data-i18n="zoomBtn">Увеличить</button>
+            </div>
+            <div class="stage-media-wrap">
+              <img
+                id="heroPreviewImg"
+                class="stage-image"
+                src="https://raw.githubusercontent.com/C-like-900/Antigravity-creative-mods/main/assets/screenshots/pixel-ember.png"
+                alt="Antigravity Creative preview"
+                loading="eager"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Раздел 2: Преимущества -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" data-i18n="featuresTitle">Что это даёт и чем отличается от обычных плагинов</h2>
+          <p class="section-desc" data-i18n="featuresDesc">
+            Спроектировано так, чтобы не мешать моделям, не тормозить интерфейс и не требовать возни с кодом.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9 12h6" />
+                <path d="M12 9v6" />
+              </svg>
+            </div>
+            <h3 data-i18n="feat1Title">0 токенов контекста</h3>
+            <p data-i18n="feat1Body">
+              Не добавляет лишних MCP-инструментов и скиллов в промпт. Работает как лёгкий локальный слой поверх интерфейса Antigravity.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l2.6 5.4L20 11l-5.4 2.6L12 19l-2.6-5.4L4 11l5.4-2.6L12 3Z" />
+              </svg>
+            </div>
+            <h3 data-i18n="feat2Title">Ничего лишнего по умолчанию</h3>
+            <p data-i18n="feat2Body">
+              После установки появляется только аккуратный раздел Creative Mods в Настройках — вы сами выбираете, какие темы и виджеты поставить.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </div>
+            <h3 data-i18n="feat3Title">Каталог и автообновления</h3>
+            <p data-i18n="feat3Body">
+              Установка в 1 клик, автоматическая доустановка зависимостей и тихие обновления из стабильных GitHub Releases без потери настроек.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+            <h3 data-i18n="feat4Title">Живые настройки и мгновенный откат</h3>
+            <p data-i18n="feat4Body">
+              Параметры применяются на лету без перезапуска окна. Любой мод отключается одним тумблером, а выключение плагина возвращает чистый интерфейс.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Раздел 3: Живой каталог модов со скриншотами -->
+    <section id="mods" class="section">
+      <div class="container">
+        <div class="section-head section-head-row">
+          <div>
+            <h2 class="section-title" data-i18n="modsTitle">Готовые моды и живой каталог</h2>
+            <p class="section-desc" data-i18n="modsDesc">
+              Все моды ниже ставятся в один клик прямо внутри Antigravity → Настройки → Creative Mods → + Добавить мод. Новые моды сообщества появляются здесь автоматически.
+            </p>
+          </div>
+          <div id="catalogStatusPill" class="status-pill" data-i18n="catalogLoading">Загрузка живого каталога...</div>
+        </div>
+
+        <div class="catalog-toolbar">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              id="catalogSearchInput"
+              type="search"
+              autocomplete="off"
+              placeholder="Поиск мода по названию, описанию или автору..."
+              data-i18n-placeholder="catalogSearchPlaceholder"
+            />
+          </div>
+
+          <div class="filter-pills" role="group" aria-label="Фильтр модов">
+            <button type="button" class="filter-pill is-active" data-filter="all" data-i18n="filterAll">Все</button>
+            <button type="button" class="filter-pill" data-filter="featured" data-i18n="filterScreenshots">Со скриншотами</button>
+            <button type="button" class="filter-pill" data-filter="community" data-i18n="filterCommunity">Сообщество</button>
+          </div>
+        </div>
+
+        <div id="modsGrid" class="mods-grid"></div>
+      </div>
+    </section>
+
+    <!-- Раздел 4: Установка за 10 секунд -->
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" data-i18n="installTitle">Установка за 10 секунд</h2>
+          <p class="section-desc" data-i18n="installDesc">
+            Понадобится только установленный Node.js 20+. Выберите удобный способ — командой или обычным архивом без терминала.
+          </p>
+        </div>
+
+        <div class="install-card">
+          <div class="install-tabs" role="tablist" aria-label="Способы установки">
+            <button type="button" class="install-tab is-active" role="tab" aria-selected="true" data-install-tab="win-ps" data-i18n="installTabWinPs">
+              Windows (1 команда)
+            </button>
+            <button type="button" class="install-tab" role="tab" aria-selected="false" data-install-tab="win-zip" data-i18n="installTabWinZip">
+              Windows (архив без терминала)
+            </button>
+            <button type="button" class="install-tab" role="tab" aria-selected="false" data-install-tab="unix" data-i18n="installTabUnix">
+              macOS / Linux
+            </button>
+          </div>
+
+          <!-- Панель 1: Windows PowerShell -->
+          <div class="install-panel is-active" data-install-panel="win-ps">
+            <p class="install-lead" data-i18n="installWinPsLead">
+              Откройте PowerShell, вставьте эту строку и нажмите Enter — установщик сам скачает последний релиз и подключит плагин:
+            </p>
+            <div class="code-box">
+              <code id="cmdWinPs">irm https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scripts/install-remote.ps1 | iex</code>
+              <button type="button" class="copy-btn" data-copy-target="cmdWinPs" data-i18n="copyBtn">Скопировать</button>
+            </div>
+          </div>
+
+          <!-- Панель 2: Windows ZIP -->
+          <div class="install-panel" data-install-panel="win-zip">
+            <div class="zip-download-row">
+              <div>
+                <div class="zip-title" data-i18n="installZipTitle">Готовый архив последнего релиза</div>
+                <div id="zipMetaText" class="zip-sub" data-i18n="installZipSub">Скачайте архив, распакуйте в любую папку и запустите Install-Windows.bat двойным кликом.</div>
+              </div>
+              <a
+                id="directZipLink"
+                class="btn btn-primary"
+                href="https://github.com/C-like-900/Antigravity-creative/releases/latest/download/antigravity-creative.zip"
+                data-i18n="downloadZipBtn"
+              >
+                Скачать ZIP
+              </a>
+            </div>
+            <ol class="step-list">
+              <li data-i18n="zipStep1">Скачайте архив <strong>antigravity-creative.zip</strong> по кнопке выше.</li>
+              <li data-i18n="zipStep2">Распакуйте в любую папку и дважды кликните по <strong>Install-Windows.bat</strong>.</li>
+              <li data-i18n="zipStep3">Откройте <strong>Antigravity → Настройки → Creative Mods → + Добавить мод</strong>.</li>
+            </ol>
+          </div>
+
+          <!-- Панель 3: macOS / Linux -->
+          <div class="install-panel" data-install-panel="unix">
+            <p class="install-lead" data-i18n="installUnixLead">
+              Выполните одну команду в терминале — она установит плагин и настроит каталог модов:
+            </p>
+            <div class="code-box">
+              <code id="cmdUnix">curl -fsSL https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scripts/install-remote.sh | bash</code>
+              <button type="button" class="copy-btn" data-copy-target="cmdUnix" data-i18n="copyBtn">Скопировать</button>
+            </div>
+          </div>
+
+          <!-- Важный шаг с флагом CDP -->
+          <div class="cdp-callout">
+            <div class="cdp-callout-head">
+              <span class="cdp-badge" data-i18n="cdpBadge">Важный шаг</span>
+              <strong data-i18n="cdpTitle">Запускайте Antigravity с отладочным портом</strong>
+            </div>
+            <p class="cdp-desc" data-i18n="cdpDesc">
+              На Windows: ПКМ по ярлыку Antigravity → <strong>Свойства</strong> → в поле <strong>Объект</strong> допишите в конце через пробел флаг ниже, нажмите ОК и перезапустите приложение.
+            </p>
+            <div class="code-box code-box-compact">
+              <code id="cmdCdpFlag">--remote-debugging-port=0</code>
+              <button type="button" class="copy-btn" data-copy-target="cmdCdpFlag" data-i18n="copyBtn">Скопировать</button>
+            </div>
+          </div>
+
+          <!-- Сворачиваемый блок удаления -->
+          <details class="uninstall-details">
+            <summary data-i18n="uninstallSummary">Как удалить Antigravity Creative</summary>
+            <p class="uninstall-note" data-i18n="uninstallNote">
+              Запустите <strong>Uninstall-Windows.bat</strong> из архива или выполните команду ниже (ваши моды и настройки сохранятся):
+            </p>
+            <div class="code-box code-box-compact">
+              <code id="cmdUninstall">$env:AG_CREATIVE_UNINSTALL='1'; irm https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scripts/install-remote.ps1 | iex</code>
+              <button type="button" class="copy-btn" data-copy-target="cmdUninstall" data-i18n="copyBtn">Скопировать</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Раздел 5: Для авторов модов -->
+    <section id="authors" class="section">
+      <div class="container">
+        <div class="authors-banner">
+          <div class="authors-top">
+            <div>
+              <h2 class="section-title" data-i18n="authorsTitle">Сделайте и опубликуйте свой мод</h2>
+              <p class="section-desc" data-i18n="authorsDesc">
+                Любой разработчик может написать тему, виджет или страницу для Antigravity и за минуту выложить их в общий каталог — без ручной модерации и с автообновлениями.
+              </p>
+            </div>
+            <div class="authors-actions">
+              <a
+                class="btn btn-primary"
+                href="https://github.com/C-like-900/Antigravity-creative-registry/issues/new?template=submit-mod.yml"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="publishModBtn"
+              >
+                Опубликовать мод
+              </a>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/C-like-900/Antigravity-creative/blob/main/SDK.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="readSdkBtn"
+              >
+                Открыть SDK.md
+              </a>
+            </div>
+          </div>
+
+          <div class="author-steps">
+            <div class="author-step">
+              <span class="step-num">1</span>
+              <h3 data-i18n="authorStep1Title">Соберите мод</h3>
+              <p data-i18n="authorStep1Desc">
+                Создайте <code>manifest.json</code> + <code>renderer.js</code> / <code>style.css</code> / <code>backend.mjs</code> по SDK и проверьте локально в Antigravity.
+              </p>
+            </div>
+            <div class="author-step">
+              <span class="step-num">2</span>
+              <h3 data-i18n="authorStep2Title">Опубликуйте GitHub Release</h3>
+              <p data-i18n="authorStep2Desc">
+                Выложите код в публичный репозиторий и нажмите <strong>Releases → Publish release</strong> (например, тег <code>v1.0.0</code>).
+              </p>
+            </div>
+            <div class="author-step">
+              <span class="step-num">3</span>
+              <h3 data-i18n="authorStep3Title">Отправьте ссылку боту</h3>
+              <p data-i18n="authorStep3Desc">
+                Укажите ссылку на репозиторий в форме каталога — бот проверит мод за 30–60 секунд и добавит его всем пользователям (и на этот сайт).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <img src="./logo.svg" alt="" width="20" height="20" />
+        <span>Antigravity Creative</span>
+        <span class="footer-sep">·</span>
+        <span>MIT License</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/C-like-900/Antigravity-creative" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Репозиторий</a>
+        <a href="https://github.com/C-like-900/Antigravity-creative/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="footerReleases">Релизы</a>
+        <a href="https://github.com/C-like-900/Antigravity-creative-mods" target="_blank" rel="noopener noreferrer" data-i18n="footerModsRepo">Моды автора</a>
+        <a href="https://github.com/C-like-900/Antigravity-creative-registry" target="_blank" rel="noopener noreferrer" data-i18n="footerRegistry">Реестр каталога</a>
+        <a href="https://github.com/C-like-900/Antigravity-creative/blob/main/SDK.md" target="_blank" rel="noopener noreferrer">SDK</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Модальное окно увеличения скриншотов (Lightbox) -->
+  <div id="lightboxModal" class="lightbox" hidden aria-modal="true" role="dialog" aria-label="Просмотр изображения">
+    <div class="lightbox-backdrop" data-lightbox-close="1"></div>
+    <div class="lightbox-dialog">
+      <div class="lightbox-bar">
+        <div id="lightboxCaption" class="lightbox-caption"></div>
+        <button type="button" class="lightbox-close" data-lightbox-close="1" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="lightbox-media">
+        <img id="lightboxImg" src="" alt="" />
+      </div>
+    </div>
+  </div>
+
+  <script src="./site.js"></script>
+</body>
+</html>

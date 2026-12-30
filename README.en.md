@@ -6,6 +6,8 @@ A lightweight mod and theme manager for **Google Antigravity** (Windows, macOS, 
 
 Customize the appearance of Antigravity and add widgets, dashboards, and workflow tools directly into the native UI — without touching model context or installing heavy dependencies.
 
+> **Project website (overview, screenshots, live mod catalog & 1-click install):** [c-like-900.github.io/Antigravity-creative](https://c-like-900.github.io/Antigravity-creative/)
+
 <p align="center">
   <img src="./docs/screenshots/creative-mods.png" alt="Creative Mods section inside Antigravity Settings" width="880" />
 </p>
