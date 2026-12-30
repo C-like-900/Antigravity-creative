@@ -68,7 +68,7 @@ jobs:
 
           # Собираем чистый установочный комплект ядра (0 внешних зависимостей)
           cp -r src plugin scripts "$STAGE_DIR/"
-          cp package.json README.md SDK.md LICENSE Install-Windows.bat Uninstall-Windows.bat "$STAGE_DIR/"
+          cp package.json README.md README.en.md SDK.md LICENSE Install-Windows.bat Uninstall-Windows.bat "$STAGE_DIR/"
           chmod +x "$STAGE_DIR/scripts/install-remote.sh" || true
 
           VERSIONED_ZIP="antigravity-creative-v${VERSION}.zip"

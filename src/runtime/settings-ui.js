@@ -36,38 +36,153 @@
   const ICON_EXPORT = '<svg viewBox="0 0 16 16" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M5 7l3 3 3-3M2.5 11.5v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.5"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 16 16" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 4.5V3a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.5M4.5 4.5l.6 8.3a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.3"/></svg>';
 
-  const CONFLICT_LABELS = {
-    claim: 'общий слот',
-    'css-vars': 'общие CSS-переменные темы',
-    'css-selector': 'пересекающиеся CSS-селекторы',
-    'runtime-slot': 'эксклюзивный runtime-слот',
-    'dom-element': 'один и тот же DOM-элемент',
-  };
+  /**
+   * Возвращает активную локаль интерфейса Antigravity (`'ru'` или `'en'`).
+   */
+  function getUiLocale() {
+    return creativeApi.i18n?.getLocale?.() === 'ru' ? 'ru' : 'en';
+  }
 
-  const SETTINGS_MARKER_PATTERNS = [
-    /\bPreferences\b/i,
-    /\bGeneral\b/i,
-    /\bAppearance\b/i,
-    /\bKeyboard Shortcuts\b/i,
-    /\bNotifications\b/i,
-    /\bModels(?:\s*&\s*Usage)?\b/i,
-    /\bPermissions\b/i,
-    /\bBrowser\b/i,
-    /\bEnvironments\b/i,
-    /\bCustomizations?\b/i,
-    /\bAccount\b/i,
-    /\bGive Feedback\b/i,
-    /\bОбщие\b/i,
-    /\bВнешний вид\b/i,
-    /\bУведомления\b/i,
-    /\bБраузер\b/i,
-    /\bАккаунт\b/i,
+  /**
+   * Выбирает строку для активного языка Antigravity (`ru` или `en`).
+   */
+  function tr(ruText, enText) {
+    return getUiLocale() === 'ru' ? ruText : enText;
+  }
+
+  /**
+   * Возвращает словарь локализации из `manifest.i18n` или `catalogEntry.i18n` для текущей локали.
+   */
+  function getI18nBucket(manifestOrEntry) {
+    const locale = getUiLocale();
+    const i18nMap = manifestOrEntry?.i18n;
+    if (!i18nMap || typeof i18nMap !== 'object') {
+      return null;
+    }
+    return i18nMap[locale] || null;
+  }
+
+  /**
+   * Возвращает локализованное название мода (если указано в `i18n[locale].name`, иначе базовое `name`).
+   */
+  function getLocalizedModName(manifestOrEntry) {
+    const bucket = getI18nBucket(manifestOrEntry);
+    return bucket?.name || manifestOrEntry?.name || manifestOrEntry?.id || '';
+  }
+
+  /**
+   * Возвращает локализованное описание мода (если указано в `i18n[locale].description`, иначе базовое `description`).
+   */
+  function getLocalizedModDescription(manifestOrEntry) {
+    const bucket = getI18nBucket(manifestOrEntry);
+    return bucket?.description || manifestOrEntry?.description || '';
+  }
+
+  /**
+   * Возвращает локализованную причину связи `relations[].reason`.
+   */
+  function getLocalizedRelationReason(manifestOrEntry, targetModId, fallbackReason) {
+    const bucket = getI18nBucket(manifestOrEntry);
+    return bucket?.relations?.[targetModId] || fallbackReason || '';
+  }
+
+  /**
+   * Применяет переводы из `manifest.i18n[locale]` к одному элементу схемы `manifest.settings` (секции или полю).
+   */
+  function getLocalizedFieldDef(manifest, fieldDef) {
+    if (!fieldDef || typeof fieldDef !== 'object') {
+      return fieldDef;
+    }
+    const bucket = getI18nBucket(manifest);
+    if (!bucket) {
+      return fieldDef;
+    }
+
+    if (fieldDef.type === 'section') {
+      const sectionLookupKey = fieldDef.key || fieldDef.label || fieldDef.title || '';
+      const sectionPatch =
+        (fieldDef.key && bucket.sections?.[fieldDef.key]) ||
+        (sectionLookupKey && bucket.sections?.[sectionLookupKey]) ||
+        null;
+      if (!sectionPatch) {
+        return fieldDef;
+      }
+      return {
+        ...fieldDef,
+        label: sectionPatch.label || fieldDef.label || fieldDef.title || '',
+        description: sectionPatch.description ?? fieldDef.description,
+      };
+    }
+
+    const fieldPatch = fieldDef.key ? bucket.settings?.[fieldDef.key] : null;
+    if (!fieldPatch) {
+      return fieldDef;
+    }
+
+    let localizedOptions = fieldDef.options;
+    if (Array.isArray(fieldDef.options) && fieldPatch.options && typeof fieldPatch.options === 'object') {
+      localizedOptions = fieldDef.options.map((option) => {
+        const optionValue = typeof option === 'object' && option !== null ? option.value : option;
+        const translatedLabel = fieldPatch.options[String(optionValue)];
+        if (!translatedLabel) {
+          return option;
+        }
+        return { value: optionValue, label: translatedLabel };
+      });
+    }
+
+    return {
+      ...fieldDef,
+      label: fieldPatch.label || fieldDef.label,
+      description: fieldPatch.description ?? fieldDef.description,
+      placeholder: fieldPatch.placeholder ?? fieldDef.placeholder,
+      unit: fieldPatch.unit ?? fieldDef.unit,
+      buttonLabel: fieldPatch.buttonLabel || fieldDef.buttonLabel,
+      options: localizedOptions,
+    };
+  }
+
+  function getConflictKindLabel(kind) {
+    const isRu = getUiLocale() === 'ru';
+    switch (kind) {
+      case 'claim':
+        return isRu ? 'общий слот' : 'shared UI slot';
+      case 'css-vars':
+        return isRu ? 'общие CSS-переменные темы' : 'shared theme CSS variables';
+      case 'css-selector':
+        return isRu ? 'пересекающиеся CSS-селекторы' : 'overlapping CSS selectors';
+      case 'runtime-slot':
+        return isRu ? 'эксклюзивный runtime-слот' : 'exclusive runtime slot';
+      case 'dom-element':
+        return isRu ? 'один и тот же DOM-элемент' : 'same DOM element';
+      default:
+        return String(kind || '');
+    }
+  }
+
+  // Для кириллицы в JS RegExp `\b` не работает (считает буквами только ASCII) — используем Unicode-границы `[^\p{L}\p{N}]`
+  const SETTINGS_MARKER_INDIVIDUAL_PATTERNS = [
+    /(?:^|[^\p{L}\p{N}])(?:Preferences|Параметры|Настройки)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:General|Общие)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Appearance|Внешний вид)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Keyboard Shortcuts|Сочетания клавиш)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Notifications|Уведомления)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Models(?:\s*&\s*Usage)?|Модели|Использование)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Permissions|Права доступа|Разрешения)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Browser|Браузер)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Environments|Окружения|Среды)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Customizations?|Кастомизация)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Account|Аккаунт)(?=$|[^\p{L}\p{N}])/iu,
+    /(?:^|[^\p{L}\p{N}])(?:Give Feedback|Обратная связь)(?=$|[^\p{L}\p{N}])/iu,
   ];
 
+  const OTHER_SETTINGS_SECTIONS_RE =
+    /(?:^|[^\p{L}\p{N}])(?:Preferences|System|Projects|Agent|Appearance|Параметры|Настройки|Система|Проекты|Агент|Внешний вид)(?=$|[^\p{L}\p{N}])/iu;
+
   const REFERENCE_ICON_TAB_RE =
-    /^(?:appearance|voice|keyboard shortcuts|shortcuts|notifications|permissions|browser|environments|customizations?|account|models(?:\s*&\s*usage)?|agent|editor|terminal|privacy|about|внешний вид|голос|уведомления|браузер|аккаунт)$/i;
+    /^(?:appearance|voice|keyboard shortcuts|shortcuts|notifications|permissions|browser|environments|customizations?|account|models(?:\s*&\s*usage)?|usage|agent|editor|terminal|privacy|about|внешний вид|голос|сочетания клавиш|уведомления|права доступа|разрешения|браузер|окружения|среды|кастомизация|аккаунт|модели|использование|агент|редактор|терминал|конфиденциальность|о программе)$/i;
   const REFERENCE_ANY_TAB_RE =
-    /^(?:general|appearance|voice|keyboard shortcuts|shortcuts|notifications|permissions|browser|environments|customizations?|account|models(?:\s*&\s*usage)?|agent|editor|terminal|privacy|about|общие|внешний вид|голос|уведомления|браузер|аккаунт)$/i;
+    /^(?:general|appearance|voice|keyboard shortcuts|shortcuts|notifications|permissions|browser|environments|customizations?|account|models(?:\s*&\s*usage)?|usage|agent|editor|terminal|privacy|about|общие|внешний вид|голос|сочетания клавиш|уведомления|права доступа|разрешения|браузер|окружения|среды|кастомизация|аккаунт|модели|использование|агент|редактор|терминал|конфиденциальность|о программе)$/i;
 
   let mountedDialog = null;
   let hasMountedConvoAnchor = false;
@@ -144,7 +259,7 @@
         <span class="ag-cr-rel-tooltip-status">${escapeHtml(statusText)}</span>
       </div>
       ${reason ? `<div class="ag-cr-rel-tooltip-reason">${escapeHtml(reason)}</div>` : ''}
-      ${clickable ? '<div class="ag-cr-rel-tooltip-hint">Нажмите, чтобы открыть настройки мода</div>' : ''}
+      ${clickable ? `<div class="ag-cr-rel-tooltip-hint">${escapeHtml(tr('Нажмите, чтобы открыть настройки мода', 'Click to open mod settings'))}</div>` : ''}
     `;
 
     tooltipElement.style.visibility = 'hidden';
@@ -229,8 +344,8 @@
    */
   function countSettingsMarkers(textContent) {
     let hitCount = 0;
-    for (let i = 0; i < SETTINGS_MARKER_PATTERNS.length; i += 1) {
-      if (SETTINGS_MARKER_PATTERNS[i].test(textContent)) {
+    for (let i = 0; i < SETTINGS_MARKER_INDIVIDUAL_PATTERNS.length; i += 1) {
+      if (SETTINGS_MARKER_INDIVIDUAL_PATTERNS[i].test(textContent)) {
         hitCount += 1;
       }
     }
@@ -384,8 +499,8 @@
       const feedbackElement =
         findSmallestElementMatchingText(leftButtons, /^(?:give feedback|обратная связь)$/i) ||
         findSmallestElementMatchingText(allLeftElements, /^(?:give feedback|обратная связь)$/i);
-      const notInProjectLabel = findSmallestElementMatchingText(allLeftElements, /^(?:not in project|вне проекта)$/i);
-      const systemLabel = findSmallestElementMatchingText(allLeftElements, /^(?:system|система|preferences|настройки)$/i);
+      const notInProjectLabel = findSmallestElementMatchingText(allLeftElements, /^(?:not in project|без проекта|вне проекта)$/i);
+      const systemLabel = findSmallestElementMatchingText(allLeftElements, /^(?:system|система|preferences|параметры|настройки)$/i);
       const browserButton = findSmallestElementMatchingText(leftButtons, /^(?:browser|браузер)$/i);
 
       // Предпочитаем настоящую <button> для пункта «Conversations», чтобы не цепляться за внутренний <span>
@@ -438,7 +553,7 @@
         if (
           !refActiveBtn &&
           isActiveStyle &&
-          (button.querySelector('svg') || REFERENCE_ANY_TAB_RE.test(buttonText) || /^(?:conversations|общие)$/i.test(buttonText))
+          (button.querySelector('svg') || REFERENCE_ANY_TAB_RE.test(buttonText) || /^(?:conversations|разговоры|диалоги|общие)$/i.test(buttonText))
         ) {
           refActiveBtn = button;
         }
@@ -458,7 +573,7 @@
         conversationsButton ||
         lastNavBtn ||
         refIconBtn ||
-        findSmallestElementMatchingText(leftButtons, /^(?:environments|customizations?|browser|appearance|general)$/i);
+        findSmallestElementMatchingText(leftButtons, /^(?:environments|customizations?|browser|appearance|general|окружения|среды|кастомизация|браузер|внешний вид|общие)$/i);
 
       let navParent = null;
       let insertBeforeNode = null;
@@ -472,9 +587,7 @@
             break;
           }
           const parentRect = parentElement.getBoundingClientRect?.();
-          const hasOtherSections = /\b(?:Preferences|System|Projects|Agent|Appearance)\b/i.test(
-            String(parentElement.textContent || '')
-          );
+          const hasOtherSections = OTHER_SETTINGS_SECTIONS_RE.test(String(parentElement.textContent || ''));
           if (hasOtherSections || !parentRect || parentRect.height > 120) {
             break;
           }
@@ -1173,36 +1286,38 @@
 
     const buildTagDescriptor = (targetModId, relationKind, reason) => {
       const targetMod = modById.get(targetModId);
-      const displayName = targetMod?.manifest?.name || targetModId;
+      const displayName = targetMod ? getLocalizedModName(targetMod.manifest) : targetModId;
 
       if (relationKind === 'requires') {
         if (!targetMod) {
-          return { modId: targetModId, label: displayName, stateClass: 'is-req-missing', statusText: 'Не установлен (обязателен)', reason, clickable: false };
+          return { modId: targetModId, label: displayName, stateClass: 'is-req-missing', statusText: tr('Не установлен (обязателен)', 'Not installed (required)'), reason, clickable: false };
         }
         if (!targetMod.enabled) {
-          return { modId: targetModId, label: displayName, stateClass: 'is-req-warn', statusText: 'Выключен (требуется включить)', reason, clickable: true };
+          return { modId: targetModId, label: displayName, stateClass: 'is-req-warn', statusText: tr('Выключен (требуется включить)', 'Disabled (must be enabled)'), reason, clickable: true };
         }
         if (targetMod.loadError) {
-          return { modId: targetModId, label: displayName, stateClass: 'is-req-missing', statusText: 'Ошибка загрузки зависимости', reason, clickable: true };
+          return { modId: targetModId, label: displayName, stateClass: 'is-req-missing', statusText: tr('Ошибка загрузки зависимости', 'Dependency load error'), reason, clickable: true };
         }
         if (!targetMod.active) {
-          return { modId: targetModId, label: displayName, stateClass: 'is-req-warn', statusText: 'Не активен', reason, clickable: true };
+          return { modId: targetModId, label: displayName, stateClass: 'is-req-warn', statusText: tr('Не активен', 'Inactive'), reason, clickable: true };
         }
-        return { modId: targetModId, label: displayName, stateClass: 'is-active', statusText: 'Активен', reason, clickable: true };
+        return { modId: targetModId, label: displayName, stateClass: 'is-active', statusText: tr('Активен', 'Active'), reason, clickable: true };
       }
 
       if (!targetMod) {
-        return { modId: targetModId, label: displayName, stateClass: 'is-missing', statusText: 'Не установлен', reason, clickable: false };
+        return { modId: targetModId, label: displayName, stateClass: 'is-missing', statusText: tr('Не установлен', 'Not installed'), reason, clickable: false };
       }
       if (targetMod.active) {
-        return { modId: targetModId, label: displayName, stateClass: 'is-active', statusText: 'Активен', reason, clickable: true };
+        return { modId: targetModId, label: displayName, stateClass: 'is-active', statusText: tr('Активен', 'Active'), reason, clickable: true };
       }
-      return { modId: targetModId, label: displayName, stateClass: 'is-disabled', statusText: 'Установлен, выключен', reason, clickable: true };
+      return { modId: targetModId, label: displayName, stateClass: 'is-disabled', statusText: tr('Установлен, выключен', 'Installed, disabled'), reason, clickable: true };
     };
 
     const requiresTags = declaredRelations
       .filter((relation) => relation.type === 'requires')
-      .map((relation) => buildTagDescriptor(relation.mod, 'requires', relation.reason));
+      .map((relation) =>
+        buildTagDescriptor(relation.mod, 'requires', getLocalizedRelationReason(mod.manifest, relation.mod, relation.reason))
+      );
 
     const modifiesTags = [];
     const seenModifiesTargets = new Set();
@@ -1211,7 +1326,9 @@
         continue;
       }
       seenModifiesTargets.add(relation.mod);
-      modifiesTags.push(buildTagDescriptor(relation.mod, 'modifies', relation.reason));
+      modifiesTags.push(
+        buildTagDescriptor(relation.mod, 'modifies', getLocalizedRelationReason(mod.manifest, relation.mod, relation.reason))
+      );
     }
     for (const patch of runtimePatches) {
       if (patch.sourceModId !== mod.id || seenModifiesTargets.has(patch.targetModId)) {
@@ -1222,14 +1339,16 @@
         buildTagDescriptor(
           patch.targetModId,
           'modifies',
-          patch.reason || 'Активный CSS-патч (обнаружено автоматически)'
+          patch.reason || tr('Активный CSS-патч (обнаружено автоматически)', 'Active CSS patch (detected automatically)')
         )
       );
     }
 
     const integratesTags = declaredRelations
       .filter((relation) => relation.type === 'integrates')
-      .map((relation) => buildTagDescriptor(relation.mod, 'integrates', relation.reason));
+      .map((relation) =>
+        buildTagDescriptor(relation.mod, 'integrates', getLocalizedRelationReason(mod.manifest, relation.mod, relation.reason))
+      );
 
     // Входящая строка «Изменён» показывает ТОЛЬКО активные моды, которые явно модифицируют текущий мод (не `integrates`)
     const modifiedByTags = [];
@@ -1242,7 +1361,13 @@
       const matchingModify = otherRelations.find((rel) => rel.type === 'modifies' && rel.mod === mod.id);
       if (matchingModify) {
         seenIncomingModifiers.add(otherMod.id);
-        modifiedByTags.push(buildTagDescriptor(otherMod.id, 'modified-by', matchingModify.reason));
+        modifiedByTags.push(
+          buildTagDescriptor(
+            otherMod.id,
+            'modified-by',
+            getLocalizedRelationReason(otherMod.manifest, mod.id, matchingModify.reason)
+          )
+        );
       }
     }
     for (const patch of runtimePatches) {
@@ -1254,23 +1379,23 @@
         buildTagDescriptor(
           patch.sourceModId,
           'modified-by',
-          patch.reason || 'Применяет CSS-патч к этому моду (обнаружено автоматически)'
+          patch.reason || tr('Применяет CSS-патч к этому моду (обнаружено автоматически)', 'Applies CSS patch to this mod (detected automatically)')
         )
       );
     }
 
     const rows = [];
     if (requiresTags.length > 0) {
-      rows.push({ kind: 'requires', label: 'Требует', tags: requiresTags });
+      rows.push({ kind: 'requires', label: tr('Требует', 'Requires'), tags: requiresTags });
     }
     if (modifiesTags.length > 0) {
-      rows.push({ kind: 'modifies', label: 'Изменяет', tags: modifiesTags });
+      rows.push({ kind: 'modifies', label: tr('Изменяет', 'Modifies'), tags: modifiesTags });
     }
     if (integratesTags.length > 0) {
-      rows.push({ kind: 'integrates', label: 'Интеграции', tags: integratesTags });
+      rows.push({ kind: 'integrates', label: tr('Интеграции', 'Integrates'), tags: integratesTags });
     }
     if (modifiedByTags.length > 0) {
-      rows.push({ kind: 'modified-by', label: 'Изменён', tags: modifiedByTags });
+      rows.push({ kind: 'modified-by', label: tr('Изменён', 'Modified by'), tags: modifiedByTags });
     }
     return rows;
   }
@@ -1300,15 +1425,15 @@
     const itemsHtml = missingList
       .map((item) => {
         if (item.status === 'missing') {
-          return `<div class="ag-cr-dep-item"><span>Мод не работает: требуется установить <strong>${escapeHtml(item.modName)}</strong></span></div>`;
+          return `<div class="ag-cr-dep-item"><span>${tr('Мод не работает: требуется установить', 'Mod inactive: requires installing')} <strong>${escapeHtml(item.modName)}</strong></span></div>`;
         }
         if (item.status === 'disabled') {
-          return `<div class="ag-cr-dep-item"><span>Мод не работает: требуется включить <strong>${escapeHtml(item.modName)}</strong></span><button type="button" class="ag-cr-btn ag-cr-dep-enable-btn" data-cr-enable-mod="${escapeHtml(item.modId)}">Включить</button></div>`;
+          return `<div class="ag-cr-dep-item"><span>${tr('Мод не работает: требуется включить', 'Mod inactive: requires enabling')} <strong>${escapeHtml(item.modName)}</strong></span><button type="button" class="ag-cr-btn ag-cr-dep-enable-btn" data-cr-enable-mod="${escapeHtml(item.modId)}">${tr('Включить', 'Enable')}</button></div>`;
         }
         if (item.status === 'error') {
-          return `<div class="ag-cr-dep-item"><span>Мод не работает: ошибка в требуемом моде <strong>${escapeHtml(item.modName)}</strong></span></div>`;
+          return `<div class="ag-cr-dep-item"><span>${tr('Мод не работает: ошибка в требуемом моде', 'Mod inactive: error in required mod')} <strong>${escapeHtml(item.modName)}</strong></span></div>`;
         }
-        return `<div class="ag-cr-dep-item"><span>Мод не работает: у требуемого мода <strong>${escapeHtml(item.modName)}</strong> не выполнены зависимости</span></div>`;
+        return `<div class="ag-cr-dep-item"><span>${tr('Мод не работает: у требуемого мода не выполнены зависимости —', 'Mod inactive: required mod has unmet dependencies —')} <strong>${escapeHtml(item.modName)}</strong></span></div>`;
       })
       .join('');
 
@@ -1327,7 +1452,7 @@
           return;
         }
         creativeApi.callHost('creative:toggleMod', { modId: requiredModId, enabled: true }).catch((err) => {
-          showNotice(`Ошибка включения: ${err?.message || err}`);
+          showNotice(`${tr('Ошибка включения', 'Enable error')}: ${err?.message || err}`);
         });
       });
     });
@@ -1349,7 +1474,7 @@
       const expandButton = document.createElement('button');
       expandButton.type = 'button';
       expandButton.className = 'ag-cr-relations-toggle';
-      expandButton.textContent = `Показать связи (${totalTagsCount})`;
+      expandButton.textContent = tr(`Показать связи (${totalTagsCount})`, `Show relations (${totalTagsCount})`);
       expandButton.addEventListener('click', () => {
         isRelationsCollapsed = false;
         hideRelationTooltip();
@@ -1406,7 +1531,7 @@
         const collapseButton = document.createElement('button');
         collapseButton.type = 'button';
         collapseButton.className = 'ag-cr-relations-toggle';
-        collapseButton.textContent = 'Скрыть';
+        collapseButton.textContent = tr('Скрыть', 'Hide');
         collapseButton.addEventListener('click', () => {
           isRelationsCollapsed = true;
           hideRelationTooltip();
@@ -1472,7 +1597,7 @@
     const hasWarningBadge = conflictedModsCount > 0 || hasAnyDisabledRequired;
     const isActive = Boolean(activeSection);
 
-    const navSignature = `${isActive ? 1 : 0}|${hasWarningBadge ? 1 : 0}|${hasAnyError ? 1 : 0}`;
+    const navSignature = `${getUiLocale()}|${isActive ? 1 : 0}|${hasWarningBadge ? 1 : 0}|${hasAnyError ? 1 : 0}`;
     if (!forceRender && navSignature === lastNavSignature && navContainer.querySelector('button[data-cr-nav="mods"]')) {
       return;
     }
@@ -1498,8 +1623,8 @@
     navButton.classList.toggle('is-active', isActive);
     const statusDotsHtml = hasAnyError || hasWarningBadge
       ? `<span class="ag-cr-settings-nav-badges">
-          ${hasAnyError ? '<span class="ag-cr-nav-dot is-error" title="Есть ошибки или отсутствующие зависимости модов"></span>' : ''}
-          ${hasWarningBadge ? '<span class="ag-cr-nav-dot is-warn" title="Обнаружен конфликт или выключенная зависимость"></span>' : ''}
+          ${hasAnyError ? `<span class="ag-cr-nav-dot is-error" title="${escapeHtml(tr('Есть ошибки или отсутствующие зависимости модов', 'Mod errors or missing dependencies'))}"></span>` : ''}
+          ${hasWarningBadge ? `<span class="ag-cr-nav-dot is-warn" title="${escapeHtml(tr('Обнаружен конфликт или выключенная зависимость', 'Conflict or disabled dependency detected'))}"></span>` : ''}
         </span>`
       : '';
 
@@ -1927,10 +2052,11 @@
   }
 
   function buildHotkeyControl(fieldDef, currentValues, onValueChange) {
+    const notSetLabel = tr('Не назначено', 'Not set');
     const hotkeyButton = document.createElement('button');
     hotkeyButton.type = 'button';
     hotkeyButton.className = 'ag-cr-hotkey-btn';
-    hotkeyButton.textContent = currentValues[fieldDef.key] || 'Не назначено';
+    hotkeyButton.textContent = currentValues[fieldDef.key] || notSetLabel;
 
     let isRecording = false;
     const handleKeyCapture = (event) => {
@@ -1943,7 +2069,7 @@
       if (event.key === 'Escape') {
         isRecording = false;
         hotkeyButton.classList.remove('is-recording');
-        hotkeyButton.textContent = currentValues[fieldDef.key] || 'Не назначено';
+        hotkeyButton.textContent = currentValues[fieldDef.key] || notSetLabel;
         window.removeEventListener('keydown', handleKeyCapture, true);
         return;
       }
@@ -1972,7 +2098,7 @@
       }
       isRecording = true;
       hotkeyButton.classList.add('is-recording');
-      hotkeyButton.textContent = 'Нажмите клавиши…';
+      hotkeyButton.textContent = tr('Нажмите клавиши…', 'Press keys…');
       window.addEventListener('keydown', handleKeyCapture, true);
     });
 
@@ -1983,7 +2109,7 @@
     const actionButton = document.createElement('button');
     actionButton.type = 'button';
     actionButton.className = 'ag-cr-btn';
-    actionButton.textContent = String(fieldDef.buttonLabel || fieldDef.label || 'Выполнить');
+    actionButton.textContent = String(fieldDef.buttonLabel || fieldDef.label || tr('Выполнить', 'Run'));
     actionButton.addEventListener('click', () => creativeApi.triggerModAction(modId, fieldDef.key));
     return actionButton;
   }
@@ -2052,7 +2178,7 @@
     if (schema.length === 0) {
       const emptyBanner = document.createElement('div');
       emptyBanner.className = 'ag-cr-banner';
-      emptyBanner.textContent = 'У этого мода нет настраиваемых параметров.';
+      emptyBanner.textContent = tr('У этого мода нет настраиваемых параметров.', 'This mod has no configurable settings.');
       containerElement.appendChild(emptyBanner);
       return;
     }
@@ -2076,7 +2202,7 @@
       currentValues[key] = value;
       // Отправляем изменение в хост мгновенно — живой мод получит его через ctx.settings.onChange
       creativeApi.callHost('creative:setModSetting', { modId: mod.id, key, value }).catch((err) => {
-        showNotice(`Ошибка сохранения: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка сохранения', 'Save error')}: ${err?.message || err}`);
       });
       syncGroupVisibility();
     };
@@ -2098,10 +2224,11 @@
       return currentGroupCard;
     };
 
-    schema.forEach((fieldDef, fieldIndex) => {
-      if (!fieldDef || !fieldDef.type) {
+    schema.forEach((rawFieldDef, fieldIndex) => {
+      if (!rawFieldDef || !rawFieldDef.type) {
         return;
       }
+      const fieldDef = getLocalizedFieldDef(mod.manifest, rawFieldDef);
 
       if (fieldDef.type === 'section') {
         currentSectionWhenMod = fieldDef.whenMod || null;
@@ -2161,7 +2288,10 @@
     if (renderedControlCount === 0) {
       const conditionalEmptyBanner = document.createElement('div');
       conditionalEmptyBanner.className = 'ag-cr-banner';
-      conditionalEmptyBanner.textContent = 'Дополнительные настройки появятся после включения связанных модов.';
+      conditionalEmptyBanner.textContent = tr(
+        'Дополнительные настройки появятся после включения связанных модов.',
+        'Additional settings will appear once related mods are enabled.'
+      );
       containerElement.appendChild(conditionalEmptyBanner);
       return;
     }
@@ -2207,21 +2337,23 @@
     dialog.className = 'ag-cr-popup';
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
+    const modDisplayName = getLocalizedModName(mod.manifest);
+    const modDisplayDesc = getLocalizedModDescription(mod.manifest);
     dialog.innerHTML = `
       <div class="ag-cr-popup-head">
         <div class="ag-cr-mod-title-block">
           ${renderModIconHtml(mod)}
           <div style="min-width:0;">
-            <h3 class="ag-cr-popup-title">${escapeHtml(mod.manifest.name)} — Настройки</h3>
-            <p class="ag-cr-popup-sub">${escapeHtml(mod.manifest.description || `v${mod.manifest.version}`)}</p>
+            <h3 class="ag-cr-popup-title">${escapeHtml(modDisplayName)} — ${tr('Настройки', 'Settings')}</h3>
+            <p class="ag-cr-popup-sub">${escapeHtml(modDisplayDesc || `v${mod.manifest.version}`)}</p>
           </div>
         </div>
-        <button type="button" class="ag-cr-icon-btn" data-cr-pop="close" title="Закрыть">${ICON_CLOSE}</button>
+        <button type="button" class="ag-cr-icon-btn" data-cr-pop="close" title="${tr('Закрыть', 'Close')}">${ICON_CLOSE}</button>
       </div>
       <div class="ag-cr-popup-body"></div>
       <div class="ag-cr-popup-foot">
-        <button type="button" class="ag-cr-btn" data-cr-pop="reset">Сбросить по умолчанию</button>
-        <button type="button" class="ag-cr-btn is-primary" data-cr-pop="close">Готово</button>
+        <button type="button" class="ag-cr-btn" data-cr-pop="reset">${tr('Сбросить по умолчанию', 'Reset to defaults')}</button>
+        <button type="button" class="ag-cr-btn is-primary" data-cr-pop="close">${tr('Готово', 'Done')}</button>
       </div>
     `;
 
@@ -2238,9 +2370,9 @@
         if (refreshedMod) {
           renderSettingsFieldsInto(popupBody, refreshedMod);
         }
-        showNotice(`Настройки «${mod.manifest.name}» сброшены.`);
+        showNotice(tr(`Настройки «${modDisplayName}» сброшены.`, `Settings for "${modDisplayName}" reset.`));
       } catch (err) {
-        showNotice(`Ошибка сброса: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка сброса', 'Reset error')}: ${err?.message || err}`);
       }
     });
 
@@ -2292,9 +2424,10 @@
         }
         const base64Archive = btoa(binaryString);
         const result = await creativeApi.callHost('creative:importZip', { base64: base64Archive });
-        showNotice(`Импортирован мод «${result?.modName || result?.modId}»!`);
+        const importedName = result?.modName || result?.modId;
+        showNotice(tr(`Импортирован мод «${importedName}»!`, `Imported mod "${importedName}"!`));
       } catch (err) {
-        showNotice(`Ошибка импорта ZIP: ${err?.message || err}`, 5000);
+        showNotice(`${tr('Ошибка импорта ZIP', 'ZIP import error')}: ${err?.message || err}`, 5000);
       }
     };
     hiddenFileInput.click();
@@ -2323,9 +2456,9 @@
       downloadLink.click();
       downloadLink.remove();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
-      showNotice(`Экспортирован ${downloadLink.download}`);
+      showNotice(tr(`Экспортирован ${downloadLink.download}`, `Exported ${downloadLink.download}`));
     } catch (err) {
-      showNotice(`Ошибка экспорта: ${err?.message || err}`, 4500);
+      showNotice(`${tr('Ошибка экспорта', 'Export error')}: ${err?.message || err}`, 4500);
     }
   }
 
@@ -2370,7 +2503,7 @@
       return;
     }
     creativeApi.callHost('catalog:openExternalUrl', { url }).catch((err) => {
-      showNotice(`Не удалось открыть ссылку: ${err?.message || err}`);
+      showNotice(`${tr('Не удалось открыть ссылку', 'Failed to open link')}: ${err?.message || err}`);
     });
   }
 
@@ -2386,45 +2519,58 @@
     const availableUpdate = catalogMeta.availableUpdate || null;
     const isUpdatingThisMod = busyCatalogModIds.has(mod.id);
 
-    let autoUpdateDesc = 'Локальный мод без источника в каталоге — файлы не перезаписываются.';
+    let autoUpdateDesc = tr(
+      'Локальный мод без источника в каталоге — файлы не перезаписываются.',
+      'Local mod without a catalog source — files are never overwritten.'
+    );
     if (sourceType === 'catalog') {
       const repoNote = catalogMeta.repo ? ` (${catalogMeta.repo})` : '';
       const tagNote = catalogMeta.releaseTag ? ` · ${catalogMeta.releaseTag}` : '';
-      autoUpdateDesc = `Обновляется из каталога по новым GitHub Releases${repoNote}${tagNote}.`;
+      autoUpdateDesc = tr(
+        `Обновляется из каталога по новым GitHub Releases${repoNote}${tagNote}.`,
+        `Updates from catalog via new GitHub Releases${repoNote}${tagNote}.`
+      );
     } else if (sourceType === 'github') {
       const tagNote = catalogMeta.releaseTag ? ` · ${catalogMeta.releaseTag}` : '';
-      autoUpdateDesc = `Установлен с GitHub (${catalogMeta.repo || 'репозиторий'}${tagNote}).`;
+      autoUpdateDesc = tr(
+        `Установлен с GitHub (${catalogMeta.repo || 'репозиторий'}${tagNote}).`,
+        `Installed from GitHub (${catalogMeta.repo || 'repository'}${tagNote}).`
+      );
     } else if (catalogMeta.inCatalog) {
-      autoUpdateDesc = 'Мод найден в каталоге. Включите, чтобы получать обновления из GitHub Releases.';
+      autoUpdateDesc = tr(
+        'Мод найден в каталоге. Включите, чтобы получать обновления из GitHub Releases.',
+        'Mod found in catalog. Enable to receive updates from GitHub Releases.'
+      );
     }
 
+    const modDisplayName = getLocalizedModName(mod.manifest);
     const groupElement = document.createElement('div');
     groupElement.className = 'ag-cr-settings-group';
     groupElement.innerHTML = `
       <div class="ag-cr-settings-card">
         <div class="ag-cr-field">
           <div class="ag-cr-field-info">
-            <span class="ag-cr-field-label">Включён</span>
-            <span class="ag-cr-field-desc">Включает или отключает работу этого мода в Antigravity.</span>
+            <span class="ag-cr-field-label">${tr('Включён', 'Enabled')}</span>
+            <span class="ag-cr-field-desc">${tr('Включает или отключает работу этого мода в Antigravity.', 'Enables or disables this mod in Antigravity.')}</span>
           </div>
           <div class="ag-cr-field-ctrl">
-            <button type="button" class="ag-cr-switch${mod.enabled ? ' is-on' : ''}" role="switch" aria-checked="${mod.enabled}" data-cr-sub="toggle" title="${mod.enabled ? 'Выключить мод' : 'Включить мод'}">
+            <button type="button" class="ag-cr-switch${mod.enabled ? ' is-on' : ''}" role="switch" aria-checked="${mod.enabled}" data-cr-sub="toggle" title="${mod.enabled ? tr('Выключить мод', 'Disable mod') : tr('Включить мод', 'Enable mod')}">
               <span class="ag-cr-switch-knob"></span>
             </button>
           </div>
         </div>
         <div class="ag-cr-field">
           <div class="ag-cr-field-info">
-            <span class="ag-cr-field-label">Автообновление</span>
+            <span class="ag-cr-field-label">${tr('Автообновление', 'Auto-update')}</span>
             <span class="ag-cr-field-desc">${escapeHtml(autoUpdateDesc)}</span>
           </div>
           <div class="ag-cr-field-ctrl">
             ${
               availableUpdate
-                ? `<button type="button" class="ag-cr-btn is-primary" data-cr-sub="update-now" ${isUpdatingThisMod ? 'disabled' : ''}>${isUpdatingThisMod ? 'Обновление…' : `Обновить → v${escapeHtml(availableUpdate.version)}`}</button>`
+                ? `<button type="button" class="ag-cr-btn is-primary" data-cr-sub="update-now" ${isUpdatingThisMod ? 'disabled' : ''}>${isUpdatingThisMod ? tr('Обновление…', 'Updating…') : `${tr('Обновить', 'Update')} → v${escapeHtml(availableUpdate.version)}`}</button>`
                 : ''
             }
-            <button type="button" class="ag-cr-switch${isAutoUpdateOn ? ' is-on' : ''}${!canToggleAutoUpdate ? ' is-disabled-switch' : ''}" role="switch" aria-checked="${isAutoUpdateOn}" data-cr-sub="auto-update" ${!canToggleAutoUpdate ? 'disabled title="Локальный мод без источника в каталоге"' : `title="${isAutoUpdateOn ? 'Отключить автообновление' : 'Включить автообновление'}"`}>
+            <button type="button" class="ag-cr-switch${isAutoUpdateOn ? ' is-on' : ''}${!canToggleAutoUpdate ? ' is-disabled-switch' : ''}" role="switch" aria-checked="${isAutoUpdateOn}" data-cr-sub="auto-update" ${!canToggleAutoUpdate ? `disabled title="${escapeHtml(tr('Локальный мод без источника в каталоге', 'Local mod without a catalog source'))}"` : `title="${escapeHtml(isAutoUpdateOn ? tr('Отключить автообновление', 'Disable auto-update') : tr('Включить автообновление', 'Enable auto-update'))}"`}>
               <span class="ag-cr-switch-knob"></span>
             </button>
           </div>
@@ -2436,7 +2582,7 @@
       const latestMod = creativeApi.getSnapshot()?.mods?.find((item) => item.id === mod.id);
       const nextEnabled = !(latestMod ? latestMod.enabled : mod.enabled);
       creativeApi.callHost('creative:toggleMod', { modId: mod.id, enabled: nextEnabled }).catch((err) => {
-        showNotice(`Ошибка переключения: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка переключения', 'Toggle error')}: ${err?.message || err}`);
       });
     });
 
@@ -2447,7 +2593,7 @@
       const latestMod = creativeApi.getSnapshot()?.mods?.find((item) => item.id === mod.id);
       const nextAuto = !(latestMod?.catalogMeta ? latestMod.catalogMeta.autoUpdate : isAutoUpdateOn);
       creativeApi.callHost('catalog:setModAutoUpdate', { modId: mod.id, enabled: nextAuto }).catch((err) => {
-        showNotice(`Ошибка сохранения автообновления: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка сохранения автообновления', 'Auto-update save error')}: ${err?.message || err}`);
       });
     });
 
@@ -2459,9 +2605,10 @@
       renderPane(true);
       try {
         const result = await creativeApi.callHost('catalog:updateMod', { modId: mod.id }, CATALOG_RPC_TIMEOUT_MS);
-        showNotice(`Мод «${mod.manifest.name}» обновлён до v${result?.version || availableUpdate.version}!`);
+        const nextVer = result?.version || availableUpdate.version;
+        showNotice(tr(`Мод «${modDisplayName}» обновлён до v${nextVer}!`, `Mod "${modDisplayName}" updated to v${nextVer}!`));
       } catch (err) {
-        showNotice(`Ошибка обновления: ${err?.message || err}`, 5000);
+        showNotice(`${tr('Ошибка обновления', 'Update error')}: ${err?.message || err}`, 5000);
       } finally {
         busyCatalogModIds.delete(mod.id);
         renderPane(true);
@@ -2494,8 +2641,9 @@
       busyCatalogModIds.has(mod.id) ? 1 : 0,
     ].join('/');
 
-    // Сохраняем фокус, позицию скролла и плавность перетаскивания слайдера, пока не изменились состав модов/связи/иконка
+    // Сохраняем фокус, позицию скролла и плавность перетаскивания слайдера, пока не изменились локаль/моды/связи/иконка
     const pageMetaSignature = [
+      getUiLocale(),
       mod.iconDataUrl ? mod.contentHash : '',
       mod.manifest?.iconFit || 'cover',
       isSafeMode ? 1 : 0,
@@ -2516,7 +2664,7 @@
       if (headerSwitch) {
         headerSwitch.classList.toggle('is-on', Boolean(mod.enabled));
         headerSwitch.setAttribute('aria-checked', String(Boolean(mod.enabled)));
-        headerSwitch.title = mod.enabled ? 'Выключить мод' : 'Включить мод';
+        headerSwitch.title = mod.enabled ? tr('Выключить мод', 'Disable mod') : tr('Включить мод', 'Enable mod');
       }
       const noticeSlot = rightPane.querySelector('[data-cr-sub="notice"]');
       if (noticeSlot) {
@@ -2530,30 +2678,32 @@
     const canResetSettings = hasConfigurableSettings(mod);
     const missingRequiresHtml = buildMissingRequiresHtml(mod, isSafeMode);
     const revokedHtml = catalogMeta.isRevoked
-      ? '<div class="ag-cr-error-box">Этот мод удалён владельцем из каталога и не будет обновляться автоматически.</div>'
+      ? `<div class="ag-cr-error-box">${tr('Этот мод удалён владельцем из каталога и не будет обновляться автоматически.', 'This mod was removed from the catalog by its owner and will not auto-update.')}</div>`
       : '';
+    const modDisplayName = getLocalizedModName(mod.manifest);
+    const modDisplayDesc = getLocalizedModDescription(mod.manifest);
 
     rightPane.setAttribute('data-cr-rendered-section', activeSection);
     rightPane.setAttribute('data-cr-rendered-meta', pageMetaSignature);
     rightPane.innerHTML = `
       <div class="ag-cr-pane-inner">
         <div class="ag-cr-pane-header">
-          <button type="button" class="ag-cr-back-btn" data-cr-sub="back">${ICON_BACK}<span>Вернуться</span></button>
+          <button type="button" class="ag-cr-back-btn" data-cr-sub="back">${ICON_BACK}<span>${tr('Вернуться', 'Back')}</span></button>
           <div class="ag-cr-pane-title-row" style="align-items:flex-start;">
             <div class="ag-cr-mod-title-block" style="flex:1 1 260px;min-width:0;">
               ${renderModIconHtml(mod, { large: true })}
               <div style="flex:1 1 auto;min-width:0;">
                 <div class="ag-cr-mod-head">
-                  <h2 class="ag-cr-pane-title">${escapeHtml(mod.manifest.name)}</h2>
+                  <h2 class="ag-cr-pane-title">${escapeHtml(modDisplayName)}</h2>
                   <span class="ag-cr-mod-ver">v${escapeHtml(mod.manifest.version)}</span>
                   ${mod.hasBackend ? '<span class="ag-cr-mod-tag">Node</span>' : ''}
                 </div>
-                ${mod.manifest.description ? `<p class="ag-cr-pane-subtitle">${escapeHtml(mod.manifest.description)}</p>` : ''}
+                ${modDisplayDesc ? `<p class="ag-cr-pane-subtitle">${escapeHtml(modDisplayDesc)}</p>` : ''}
               </div>
             </div>
             <div class="ag-cr-mod-actions">
-              ${catalogMeta.repo ? `<button type="button" class="ag-cr-btn" data-cr-sub="open-repo" title="Открыть репозиторий на GitHub">${ICON_EXTERNAL}<span>GitHub</span></button>` : ''}
-              ${canResetSettings ? '<button type="button" class="ag-cr-btn" data-cr-sub="reset">Сбросить</button>' : ''}
+              ${catalogMeta.repo ? `<button type="button" class="ag-cr-btn" data-cr-sub="open-repo" title="${escapeHtml(tr('Открыть репозиторий на GitHub', 'Open GitHub repository'))}">${ICON_EXTERNAL}<span>GitHub</span></button>` : ''}
+              ${canResetSettings ? `<button type="button" class="ag-cr-btn" data-cr-sub="reset">${tr('Сбросить', 'Reset')}</button>` : ''}
             </div>
           </div>
           <div data-cr-sub="relations-slot"></div>
@@ -2586,7 +2736,7 @@
     rightPane.querySelector('[data-cr-sub="reset"]')?.addEventListener('click', async () => {
       try {
         await creativeApi.callHost('creative:resetModSettings', { modId: mod.id });
-        statusNotice = `Настройки «${mod.manifest.name}» сброшены.`;
+        statusNotice = tr(`Настройки «${modDisplayName}» сброшены.`, `Settings for "${modDisplayName}" reset.`);
         renderPane(true);
         if (noticeTimerId) {
           clearTimeout(noticeTimerId);
@@ -2597,7 +2747,7 @@
           renderPane(false);
         }, DEFAULT_NOTICE_DURATION_MS);
       } catch (err) {
-        showNotice(`Ошибка: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка', 'Error')}: ${err?.message || err}`);
       }
     });
 
@@ -2629,14 +2779,17 @@
     const cardElement = document.createElement('div');
     cardElement.className = 'ag-cr-mod-card';
 
+    const displayName = getLocalizedModName(catalogMod);
+    const displayDesc = getLocalizedModDescription(catalogMod);
+
     const iconHtml = catalogMod.iconDataUrl
       ? `<div class="ag-cr-mod-icon${catalogMod.iconFit === 'contain' ? ' is-contain' : ''}"><img src="${escapeHtml(catalogMod.iconDataUrl)}" alt="" loading="lazy" decoding="async"/></div>`
-      : `<div class="ag-cr-mod-icon is-fallback" aria-hidden="true">${escapeHtml(String(catalogMod.name || catalogMod.id).trim().charAt(0).toUpperCase() || '?')}</div>`;
+      : `<div class="ag-cr-mod-icon is-fallback" aria-hidden="true">${escapeHtml(String(displayName || catalogMod.id).trim().charAt(0).toUpperCase() || '?')}</div>`;
 
     const relationGroups = [
-      { type: 'requires', label: 'Требует' },
-      { type: 'modifies', label: 'Изменяет' },
-      { type: 'integrates', label: 'Интеграции' },
+      { type: 'requires', label: tr('Требует', 'Requires') },
+      { type: 'modifies', label: tr('Изменяет', 'Modifies') },
+      { type: 'integrates', label: tr('Интеграции', 'Integrates') },
     ];
     const relationRowsHtml = relationGroups
       .map((group) => {
@@ -2648,7 +2801,11 @@
           .map((rel) => {
             const targetLocal = installedModsById.get(rel.mod);
             const targetRemote = catalogModsById.get(rel.mod);
-            const tagLabel = targetLocal?.manifest?.name || targetRemote?.name || rel.mod;
+            const tagLabel = targetLocal
+              ? getLocalizedModName(targetLocal.manifest)
+              : targetRemote
+                ? getLocalizedModName(targetRemote)
+                : rel.mod;
             let stateClass = 'is-missing';
             if (targetLocal?.active) {
               stateClass = 'is-active';
@@ -2657,7 +2814,8 @@
             } else if (group.type === 'requires') {
               stateClass = targetRemote ? 'is-req-warn' : 'is-req-missing';
             }
-            const titleAttr = rel.reason ? ` title="${escapeHtml(rel.reason)}"` : '';
+            const localizedReason = getLocalizedRelationReason(catalogMod, rel.mod, rel.reason);
+            const titleAttr = localizedReason ? ` title="${escapeHtml(localizedReason)}"` : '';
             return `<span class="ag-cr-rel-tag ${stateClass}"${titleAttr}>${escapeHtml(tagLabel)}</span>`;
           })
           .join('');
@@ -2669,32 +2827,30 @@
     const extraDeps = !isInstalled
       ? [
           ...(catalogMod.installDependencies || []).map((dep) => dep.name),
-          ...(catalogMod.enableDependencies || []).map((dep) => `${dep.name} (включится)`),
+          ...(catalogMod.enableDependencies || []).map((dep) => `${dep.name} (${tr('включится', 'will enable')})`),
         ]
       : [];
     const missingDeps = !isInstalled ? catalogMod.missingDependencies || [] : [];
 
     let depsHintHtml = '';
     if (missingDeps.length > 0) {
-      depsHintHtml = `<div class="ag-cr-catalog-dep-warn">Отсутствует обязательный мод в каталоге: ${escapeHtml(missingDeps.join(', '))}</div>`;
+      depsHintHtml = `<div class="ag-cr-catalog-dep-warn">${tr('Отсутствует обязательный мод в каталоге', 'Missing required mod in catalog')}: ${escapeHtml(missingDeps.join(', '))}</div>`;
     } else if (extraDeps.length > 0) {
-      depsHintHtml = `<div class="ag-cr-catalog-dep-hint">Установится вместе с: <strong>${escapeHtml(extraDeps.join(', '))}</strong></div>`;
+      depsHintHtml = `<div class="ag-cr-catalog-dep-hint">${tr('Установится вместе с', 'Will also install')}: <strong>${escapeHtml(extraDeps.join(', '))}</strong></div>`;
     }
 
     let actionButtonsHtml = '';
     if (isBusy) {
-      actionButtonsHtml = `<button type="button" class="ag-cr-btn is-primary" disabled>${isInstalled ? 'Обновление…' : 'Установка…'}</button>`;
+      actionButtonsHtml = `<button type="button" class="ag-cr-btn is-primary" disabled>${isInstalled ? tr('Обновление…', 'Updating…') : tr('Установка…', 'Installing…')}</button>`;
     } else if (hasUpdate) {
-      actionButtonsHtml = `<button type="button" class="ag-cr-btn is-primary" data-cat-act="update">Обновить → v${escapeHtml(catalogMod.version)}</button>`;
+      actionButtonsHtml = `<button type="button" class="ag-cr-btn is-primary" data-cat-act="update">${tr('Обновить', 'Update')} → v${escapeHtml(catalogMod.version)}</button>`;
     } else if (isInstalled) {
-      actionButtonsHtml = `
-        <button type="button" class="ag-cr-btn" data-cat-act="open-settings">Настройки</button>
-        <span class="ag-cr-catalog-installed-pill">Установлен</span>
-      `;
+      actionButtonsHtml = `<span class="ag-cr-catalog-installed-pill">${tr('Установлено', 'Installed')}</span>`;
     } else if (missingDeps.length > 0) {
-      actionButtonsHtml = '<button type="button" class="ag-cr-btn" disabled>Нет зависимости</button>';
+      actionButtonsHtml = `<button type="button" class="ag-cr-btn" disabled>${tr('Нет зависимости', 'Missing dependency')}</button>`;
     } else {
-      const installLabel = extraDeps.length > 0 ? `Установить (+${extraDeps.length})` : 'Установить';
+      const baseInstallLabel = tr('Установить', 'Install');
+      const installLabel = extraDeps.length > 0 ? `${baseInstallLabel} (+${extraDeps.length})` : baseInstallLabel;
       actionButtonsHtml = `<button type="button" class="ag-cr-btn is-primary" data-cat-act="install">${installLabel}</button>`;
     }
 
@@ -2704,18 +2860,18 @@
           ${iconHtml}
           <div class="ag-cr-mod-meta">
             <div class="ag-cr-mod-head">
-              <span class="ag-cr-mod-name">${escapeHtml(catalogMod.name)}</span>
+              <span class="ag-cr-mod-name">${escapeHtml(displayName)}</span>
               <span class="ag-cr-mod-ver">v${escapeHtml(catalogMod.version)}</span>
               ${catalogMod.hasBackend ? '<span class="ag-cr-mod-tag">Node</span>' : ''}
               ${catalogMod.author ? `<span class="ag-cr-catalog-author">@${escapeHtml(catalogMod.author)}</span>` : ''}
             </div>
-            ${catalogMod.description ? `<div class="ag-cr-mod-desc">${escapeHtml(catalogMod.description)}</div>` : ''}
+            ${displayDesc ? `<div class="ag-cr-mod-desc">${escapeHtml(displayDesc)}</div>` : ''}
             ${relationRowsHtml ? `<div class="ag-cr-relations-block ag-cr-catalog-relations">${relationRowsHtml}</div>` : ''}
             ${depsHintHtml}
           </div>
         </div>
         <div class="ag-cr-mod-actions ag-cr-catalog-actions">
-          ${catalogMod.repoUrl ? `<button type="button" class="ag-cr-icon-btn" data-cat-act="github" title="Открыть на GitHub">${ICON_EXTERNAL}</button>` : ''}
+          ${catalogMod.repoUrl ? `<button type="button" class="ag-cr-icon-btn" data-cat-act="github" title="${escapeHtml(tr('Открыть на GitHub', 'Open on GitHub'))}">${ICON_EXTERNAL}</button>` : ''}
           ${actionButtonsHtml}
         </div>
       </div>
@@ -2723,9 +2879,6 @@
 
     cardElement.querySelector('[data-cat-act="github"]')?.addEventListener('click', () => {
       openExternalLink(catalogMod.releaseUrl || catalogMod.repoUrl);
-    });
-    cardElement.querySelector('[data-cat-act="open-settings"]')?.addEventListener('click', () => {
-      setActiveSection(`mod:${catalogMod.id}`);
     });
     cardElement.querySelector('[data-cat-act="install"]')?.addEventListener('click', async () => {
       if (busyCatalogModIds.has(catalogMod.id)) {
@@ -2738,12 +2891,12 @@
         const totalInstalled = result?.installedIds?.length || 1;
         const msg =
           totalInstalled > 1
-            ? `Установлен «${catalogMod.name}» (+${totalInstalled - 1} завис.)!`
-            : `Мод «${catalogMod.name}» установлен!`;
+            ? tr(`Установлен «${displayName}» (+${totalInstalled - 1} завис.)!`, `Installed "${displayName}" (+${totalInstalled - 1} deps)!`)
+            : tr(`Мод «${displayName}» установлен!`, `Mod "${displayName}" installed!`);
         showNotice(msg);
         await loadCatalogData(false);
       } catch (err) {
-        showNotice(`Ошибка установки: ${err?.message || err}`, 5000);
+        showNotice(`${tr('Ошибка установки', 'Install error')}: ${err?.message || err}`, 5000);
       } finally {
         busyCatalogModIds.delete(catalogMod.id);
         renderPane(true);
@@ -2757,10 +2910,11 @@
       renderPane(true);
       try {
         const result = await creativeApi.callHost('catalog:updateMod', { modId: catalogMod.id }, CATALOG_RPC_TIMEOUT_MS);
-        showNotice(`Мод «${catalogMod.name}» обновлён до v${result?.version || catalogMod.version}!`);
+        const nextVer = result?.version || catalogMod.version;
+        showNotice(tr(`Мод «${displayName}» обновлён до v${nextVer}!`, `Mod "${displayName}" updated to v${nextVer}!`));
         await loadCatalogData(false);
       } catch (err) {
-        showNotice(`Ошибка обновления: ${err?.message || err}`, 5000);
+        showNotice(`${tr('Ошибка обновления', 'Update error')}: ${err?.message || err}`, 5000);
       } finally {
         busyCatalogModIds.delete(catalogMod.id);
         renderPane(true);
@@ -2804,31 +2958,35 @@
       if (!queryLower) {
         return true;
       }
+      const localizedName = getLocalizedModName(remoteMod).toLowerCase();
+      const localizedDesc = getLocalizedModDescription(remoteMod).toLowerCase();
       return (
         remoteMod.id.includes(queryLower) ||
         String(remoteMod.name || '').toLowerCase().includes(queryLower) ||
+        localizedName.includes(queryLower) ||
         String(remoteMod.description || '').toLowerCase().includes(queryLower) ||
+        localizedDesc.includes(queryLower) ||
         String(remoteMod.author || '').toLowerCase().includes(queryLower)
       );
     });
 
     const githubInstallBarHtml = isGithubUrlBarOpen
       ? `<div class="ag-cr-catalog-panel">
-          <div class="ag-cr-catalog-panel-title">Установить мод напрямую по ссылке GitHub Releases</div>
+          <div class="ag-cr-catalog-panel-title">${tr('Установить мод напрямую по ссылке GitHub Releases', 'Install a mod directly from GitHub Releases')}</div>
           <div class="ag-cr-catalog-url-row">
             <input type="text" class="ag-cr-input ag-cr-catalog-url-input" data-cat-in="gh-url" placeholder="https://github.com/owner/repo" value="${escapeHtml(githubUrlDraft)}"/>
-            <input type="text" class="ag-cr-input ag-cr-catalog-path-input" data-cat-in="gh-path" placeholder="Папка (опционально, напр. mods/my-mod)" value="${escapeHtml(githubSubpathDraft)}"/>
-            <button type="button" class="ag-cr-btn is-primary" data-cat-act="gh-install" ${isGithubInstalling ? 'disabled' : ''}>${isGithubInstalling ? 'Установка…' : 'Установить'}</button>
+            <input type="text" class="ag-cr-input ag-cr-catalog-path-input" data-cat-in="gh-path" placeholder="${escapeHtml(tr('Папка (опционально, напр. mods/my-mod)', 'Subpath (optional, e.g. mods/my-mod)'))}" value="${escapeHtml(githubSubpathDraft)}"/>
+            <button type="button" class="ag-cr-btn is-primary" data-cat-act="gh-install" ${isGithubInstalling ? 'disabled' : ''}>${isGithubInstalling ? tr('Установка…', 'Installing…') : tr('Установить', 'Install')}</button>
           </div>
-          <div class="ag-cr-field-desc">Скачивает последний опубликованный GitHub Release (.zip) и включает автообновление для этого мода.</div>
+          <div class="ag-cr-field-desc">${tr('Скачивает последний опубликованный GitHub Release (.zip) и включает автообновление для этого мода.', 'Downloads the latest published GitHub Release (.zip) and enables auto-update for this mod.')}</div>
         </div>`
       : '';
 
     const sourcesPanelHtml = isSourcesPanelOpen
       ? `<div class="ag-cr-catalog-panel">
           <div class="ag-cr-catalog-panel-head">
-            <span class="ag-cr-catalog-panel-title">Источники каталога (catalog.json)</span>
-            <button type="button" class="ag-cr-btn" data-cat-act="src-reset">Сбросить по умолчанию</button>
+            <span class="ag-cr-catalog-panel-title">${tr('Источники каталога (catalog.json)', 'Catalog sources (catalog.json)')}</span>
+            <button type="button" class="ag-cr-btn" data-cat-act="src-reset">${tr('Сбросить по умолчанию', 'Reset to defaults')}</button>
           </div>
           <div class="ag-cr-catalog-sources-list">
             ${
@@ -2838,16 +2996,16 @@
                       (url, index) => `
                   <div class="ag-cr-catalog-source-item">
                     <span class="ag-cr-catalog-source-url">${escapeHtml(url)}</span>
-                    <button type="button" class="ag-cr-icon-btn is-danger" data-cat-src-del="${index}" title="Удалить источник">${ICON_CLOSE}</button>
+                    <button type="button" class="ag-cr-icon-btn is-danger" data-cat-src-del="${index}" title="${escapeHtml(tr('Удалить источник', 'Remove source'))}">${ICON_CLOSE}</button>
                   </div>`
                     )
                     .join('')
-                : '<div class="ag-cr-field-desc">Нет подключённых URL каталогов.</div>'
+                : `<div class="ag-cr-field-desc">${tr('Нет подключённых URL каталогов.', 'No catalog URLs configured.')}</div>`
             }
           </div>
           <div class="ag-cr-catalog-url-row">
             <input type="text" class="ag-cr-input ag-cr-catalog-url-input" data-cat-in="new-src" placeholder="https://example.github.io/registry/catalog.json" value="${escapeHtml(newSourceUrlDraft)}"/>
-            <button type="button" class="ag-cr-btn" data-cat-act="src-add">Добавить URL</button>
+            <button type="button" class="ag-cr-btn" data-cat-act="src-add">${tr('Добавить URL', 'Add URL')}</button>
           </div>
         </div>`
       : '';
@@ -2855,31 +3013,31 @@
     rightPane.innerHTML = `
       <div class="ag-cr-pane-inner">
         <div class="ag-cr-pane-header">
-          <button type="button" class="ag-cr-back-btn" data-cat-act="back">${ICON_BACK}<span>Вернуться</span></button>
+          <button type="button" class="ag-cr-back-btn" data-cat-act="back">${ICON_BACK}<span>${tr('Вернуться', 'Back')}</span></button>
           <div class="ag-cr-pane-title-row">
             <div>
-              <h2 class="ag-cr-pane-title">Каталог модов</h2>
-              <p class="ag-cr-pane-subtitle">Установка и автообновления из GitHub Releases</p>
+              <h2 class="ag-cr-pane-title">${tr('Каталог модов', 'Mod Catalog')}</h2>
+              <p class="ag-cr-pane-subtitle">${tr('Установка и автообновления из GitHub Releases', 'Install and auto-update via GitHub Releases')}</p>
             </div>
             <div class="ag-cr-header-actions">
-              <button type="button" class="ag-cr-btn${isGithubUrlBarOpen ? ' is-primary' : ''}" data-cat-act="toggle-gh-bar">${ICON_PLUS}<span>По ссылке GitHub</span></button>
-              <button type="button" class="ag-cr-btn" data-cat-act="publish">${ICON_EXTERNAL}<span>Опубликовать свой мод</span></button>
+              <button type="button" class="ag-cr-btn${isGithubUrlBarOpen ? ' is-primary' : ''}" data-cat-act="toggle-gh-bar">${ICON_PLUS}<span>${tr('По ссылке GitHub', 'From GitHub URL')}</span></button>
+              <button type="button" class="ag-cr-btn" data-cat-act="publish">${ICON_EXTERNAL}<span>${tr('Опубликовать свой мод', 'Publish your mod')}</span></button>
             </div>
           </div>
           ${githubInstallBarHtml}
           <div class="ag-cr-toolbar">
             <div class="ag-cr-search-wrap">
               ${ICON_SEARCH}
-              <input type="text" class="ag-cr-search" data-cat-in="search" placeholder="Поиск по названию, описанию, автору…" value="${escapeHtml(catalogSearchQuery)}"/>
+              <input type="text" class="ag-cr-search" data-cat-in="search" placeholder="${escapeHtml(tr('Поиск по названию, описанию, автору…', 'Search by name, description, author…'))}" value="${escapeHtml(catalogSearchQuery)}"/>
             </div>
             <div class="ag-cr-segmented" data-cat-filter-group="1">
-              <button type="button" class="ag-cr-seg-btn${catalogFilter === 'all' ? ' is-active' : ''}" data-cat-filter="all">Все</button>
-              <button type="button" class="ag-cr-seg-btn${catalogFilter === 'available' ? ' is-active' : ''}" data-cat-filter="available">Новые</button>
-              <button type="button" class="ag-cr-seg-btn${catalogFilter === 'installed' ? ' is-active' : ''}" data-cat-filter="installed">Установлены</button>
-              <button type="button" class="ag-cr-seg-btn${catalogFilter === 'updates' ? ' is-active' : ''}" data-cat-filter="updates">Обновления</button>
+              <button type="button" class="ag-cr-seg-btn${catalogFilter === 'all' ? ' is-active' : ''}" data-cat-filter="all">${tr('Все', 'All')}</button>
+              <button type="button" class="ag-cr-seg-btn${catalogFilter === 'available' ? ' is-active' : ''}" data-cat-filter="available">${tr('Новые', 'New')}</button>
+              <button type="button" class="ag-cr-seg-btn${catalogFilter === 'installed' ? ' is-active' : ''}" data-cat-filter="installed">${tr('Установлены', 'Installed')}</button>
+              <button type="button" class="ag-cr-seg-btn${catalogFilter === 'updates' ? ' is-active' : ''}" data-cat-filter="updates">${tr('Обновления', 'Updates')}</button>
             </div>
-            <button type="button" class="ag-cr-btn" data-cat-act="refresh" ${isCatalogLoading ? 'disabled' : ''}>${ICON_REFRESH}<span>${isCatalogLoading ? 'Загрузка…' : 'Обновить'}</span></button>
-            <button type="button" class="ag-cr-btn${isSourcesPanelOpen ? ' is-primary' : ''}" data-cat-act="toggle-sources">Источники</button>
+            <button type="button" class="ag-cr-btn" data-cat-act="refresh" ${isCatalogLoading ? 'disabled' : ''}>${ICON_REFRESH}<span>${isCatalogLoading ? tr('Загрузка…', 'Loading…') : tr('Обновить', 'Refresh')}</span></button>
+            <button type="button" class="ag-cr-btn${isSourcesPanelOpen ? ' is-primary' : ''}" data-cat-act="toggle-sources">${tr('Источники', 'Sources')}</button>
           </div>
           ${sourcesPanelHtml}
         </div>
@@ -2943,9 +3101,11 @@
         githubUrlDraft = '';
         githubSubpathDraft = '';
         isGithubUrlBarOpen = false;
-        showNotice(`Установлен «${result?.modName || result?.modId}» (v${result?.version || '1.0.0'})!`);
+        const installedName = result?.modName || result?.modId;
+        const installedVersion = result?.version || '1.0.0';
+        showNotice(tr(`Установлен «${installedName}» (v${installedVersion})!`, `Installed "${installedName}" (v${installedVersion})!`));
       } catch (err) {
-        showNotice(`Ошибка установки с GitHub: ${err?.message || err}`, 5500);
+        showNotice(`${tr('Ошибка установки с GitHub', 'GitHub install error')}: ${err?.message || err}`, 5500);
       } finally {
         isGithubInstalling = false;
         renderPane(true);
@@ -2965,19 +3125,19 @@
         const nextUrls = Array.from(new Set([...catalogUrls, candidate]));
         catalogData = await creativeApi.callHost('catalog:setSources', { urls: nextUrls }, CATALOG_RPC_TIMEOUT_MS);
         newSourceUrlDraft = '';
-        showNotice('Источник каталога добавлен.');
+        showNotice(tr('Источник каталога добавлен.', 'Catalog source added.'));
         renderPane(true);
       } catch (err) {
-        showNotice(`Ошибка добавления источника: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка добавления источника', 'Add source error')}: ${err?.message || err}`);
       }
     });
     rightPane.querySelector('[data-cat-act="src-reset"]')?.addEventListener('click', async () => {
       try {
         catalogData = await creativeApi.callHost('catalog:setSources', { resetDefault: true }, CATALOG_RPC_TIMEOUT_MS);
-        showNotice('Восстановлен каталог по умолчанию.');
+        showNotice(tr('Восстановлен каталог по умолчанию.', 'Default catalog restored.'));
         renderPane(true);
       } catch (err) {
-        showNotice(`Ошибка сброса источников: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка сброса источников', 'Reset sources error')}: ${err?.message || err}`);
       }
     });
     rightPane.querySelectorAll('[data-cat-src-del]').forEach((delBtn) => {
@@ -2988,7 +3148,7 @@
           catalogData = await creativeApi.callHost('catalog:setSources', { urls: nextUrls }, CATALOG_RPC_TIMEOUT_MS);
           renderPane(true);
         } catch (err) {
-          showNotice(`Ошибка удаления источника: ${err?.message || err}`);
+          showNotice(`${tr('Ошибка удаления источника', 'Remove source error')}: ${err?.message || err}`);
         }
       });
     });
@@ -3005,14 +3165,17 @@
     if (catalogLoadError) {
       const errBanner = document.createElement('div');
       errBanner.className = 'ag-cr-banner is-warn';
-      errBanner.textContent = `Не удалось загрузить каталог: ${catalogLoadError}. Вы всё ещё можете установить любой мод по прямой ссылке GitHub.`;
+      errBanner.textContent = tr(
+        `Не удалось загрузить каталог: ${catalogLoadError}. Вы всё ещё можете установить любой мод по прямой ссылке GitHub.`,
+        `Failed to load catalog: ${catalogLoadError}. You can still install any mod directly from a GitHub URL.`
+      );
       bodyElement.appendChild(errBanner);
     }
 
     if (isCatalogLoading && remoteMods.length === 0) {
       const loadingBanner = document.createElement('div');
       loadingBanner.className = 'ag-cr-banner';
-      loadingBanner.textContent = 'Загружаем список модов из каталога…';
+      loadingBanner.textContent = tr('Загружаем список модов из каталога…', 'Loading mods from catalog…');
       bodyElement.appendChild(loadingBanner);
       return;
     }
@@ -3022,15 +3185,18 @@
       emptyBanner.className = 'ag-cr-banner';
       emptyBanner.textContent =
         remoteMods.length === 0
-          ? 'В каталоге пока нет опубликованных модов. Нажмите «Опубликовать свой мод» или «+ По ссылке GitHub».'
-          : 'По выбранному фильтру моды не найдены.';
+          ? tr(
+              'В каталоге пока нет опубликованных модов. Нажмите «Опубликовать свой мод» или «+ По ссылке GitHub».',
+              'No mods published in this catalog yet. Click "Publish your mod" or "+ From GitHub URL".'
+            )
+          : tr('По выбранному фильтру моды не найдены.', 'No mods match the current filter.');
       bodyElement.appendChild(emptyBanner);
       return;
     }
 
     const sectionHead = document.createElement('div');
     sectionHead.className = 'ag-cr-section-head';
-    sectionHead.innerHTML = `<span class="ag-cr-section-label">Доступно в каталоге</span><span class="ag-cr-section-count">${filteredRemoteMods.length}</span>`;
+    sectionHead.innerHTML = `<span class="ag-cr-section-label">${tr('Доступно в каталоге', 'Available in catalog')}</span><span class="ag-cr-section-count">${filteredRemoteMods.length}</span>`;
     bodyElement.appendChild(sectionHead);
 
     const listElement = document.createElement('div');
@@ -3067,24 +3233,26 @@
       .filter(Boolean)
       .join(' ');
 
+    const modDisplayName = getLocalizedModName(mod.manifest);
+    const modDisplayDesc = getLocalizedModDescription(mod.manifest);
     const missingRequiresHtml = buildMissingRequiresHtml(mod, isSafeMode);
     const revokedHtml = isRevoked
-      ? '<div class="ag-cr-error-box">Мод удалён из каталога владельцем. Автообновление отключено.</div>'
+      ? `<div class="ag-cr-error-box">${tr('Мод удалён из каталога владельцем. Автообновление отключено.', 'Mod was removed from catalog by its owner. Auto-update disabled.')}</div>`
       : '';
 
     const conflictHtml = conflicts.length > 0
       ? `<div class="ag-cr-conflict-box">
           <div class="ag-cr-conflict-head">
-            <span>⚠ Конфликт модов (${conflicts.length})</span>
+            <span>⚠ ${tr('Конфликт модов', 'Mod conflict')} (${conflicts.length})</span>
           </div>
           ${conflicts
             .map((conflict) => {
-              const kindText = CONFLICT_LABELS[conflict.kind] || conflict.kind;
+              const kindText = getConflictKindLabel(conflict.kind);
               const targetsText = (conflict.targets || []).slice(0, 4).join(', ');
-              return `<div class="ag-cr-conflict-item">С <strong>${escapeHtml(conflict.withModName)}</strong>: ${escapeHtml(kindText)} (${escapeHtml(targetsText)})</div>`;
+              return `<div class="ag-cr-conflict-item">${tr('С', 'With')} <strong>${escapeHtml(conflict.withModName)}</strong>: ${escapeHtml(kindText)} (${escapeHtml(targetsText)})</div>`;
             })
             .join('')}
-          <div class="ag-cr-conflict-hint">Приоритет определяет порядок применения (↑ выше в списке — главнее). Моды не отключаются автоматически.</div>
+          <div class="ag-cr-conflict-hint">${tr('Приоритет определяет порядок применения (↑ выше в списке — главнее). Моды не отключаются автоматически.', 'Priority sets load order (↑ higher in list wins). Mods are not disabled automatically.')}</div>
         </div>`
       : '';
 
@@ -3096,25 +3264,25 @@
           ${showIconColumn ? renderModIconHtml(mod, { fallback: true }) : ''}
           <div class="ag-cr-mod-meta">
             <div class="ag-cr-mod-head">
-              <span class="ag-cr-mod-name">${escapeHtml(mod.manifest.name)}</span>
+              <span class="ag-cr-mod-name">${escapeHtml(modDisplayName)}</span>
               <span class="ag-cr-mod-ver">v${escapeHtml(mod.manifest.version)}</span>
               ${mod.hasBackend ? '<span class="ag-cr-mod-tag">Node</span>' : ''}
             </div>
-            ${mod.manifest.description ? `<div class="ag-cr-mod-desc">${escapeHtml(mod.manifest.description)}</div>` : ''}
+            ${modDisplayDesc ? `<div class="ag-cr-mod-desc">${escapeHtml(modDisplayDesc)}</div>` : ''}
           </div>
         </div>
         <div class="ag-cr-mod-actions">
           ${
             availableUpdate
-              ? `<button type="button" class="ag-cr-btn ag-cr-update-pill" data-mact="update" ${isUpdating ? 'disabled' : ''} title="Обновить до v${escapeHtml(availableUpdate.version)}">${ICON_UPDATE}<span>${isUpdating ? '…' : `v${escapeHtml(availableUpdate.version)}`}</span></button>`
+              ? `<button type="button" class="ag-cr-btn ag-cr-update-pill" data-mact="update" ${isUpdating ? 'disabled' : ''} title="${escapeHtml(`${tr('Обновить до', 'Update to')} v${availableUpdate.version}`)}">${ICON_UPDATE}<span>${isUpdating ? '…' : `v${escapeHtml(availableUpdate.version)}`}</span></button>`
               : ''
           }
-          <button type="button" class="ag-cr-icon-btn is-subtle" data-mact="up" title="Выше приоритет (#${mod.priority + 1})" ${mod.priority <= 0 ? 'disabled' : ''}>${ICON_UP}</button>
-          <button type="button" class="ag-cr-icon-btn is-subtle" data-mact="down" title="Ниже приоритет (#${mod.priority + 1})" ${mod.priority >= totalModsCount - 1 ? 'disabled' : ''}>${ICON_DOWN}</button>
-          ${canConfigure ? `<button type="button" class="ag-cr-icon-btn" data-mact="settings" title="Настройки">${ICON_GEAR}</button>` : ''}
-          <button type="button" class="ag-cr-icon-btn is-subtle" data-mact="export" title="Экспорт в .zip">${ICON_EXPORT}</button>
-          <button type="button" class="ag-cr-icon-btn is-danger" data-mact="delete" title="Удалить мод">${ICON_TRASH}</button>
-          <button type="button" class="ag-cr-switch${mod.enabled ? ' is-on' : ''}" role="switch" aria-checked="${mod.enabled}" data-mact="toggle" title="${mod.enabled ? 'Выключить' : 'Включить'}">
+          <button type="button" class="ag-cr-icon-btn is-subtle" data-mact="up" title="${escapeHtml(`${tr('Выше приоритет', 'Move up')} (#${mod.priority + 1})`)}" ${mod.priority <= 0 ? 'disabled' : ''}>${ICON_UP}</button>
+          <button type="button" class="ag-cr-icon-btn is-subtle" data-mact="down" title="${escapeHtml(`${tr('Ниже приоритет', 'Move down')} (#${mod.priority + 1})`)}" ${mod.priority >= totalModsCount - 1 ? 'disabled' : ''}>${ICON_DOWN}</button>
+          ${canConfigure ? `<button type="button" class="ag-cr-icon-btn" data-mact="settings" title="${escapeHtml(tr('Настройки', 'Settings'))}">${ICON_GEAR}</button>` : ''}
+          <button type="button" class="ag-cr-icon-btn is-subtle" data-mact="export" title="${escapeHtml(tr('Экспорт в .zip', 'Export .zip'))}">${ICON_EXPORT}</button>
+          <button type="button" class="ag-cr-icon-btn is-danger" data-mact="delete" title="${escapeHtml(tr('Удалить мод', 'Delete mod'))}">${ICON_TRASH}</button>
+          <button type="button" class="ag-cr-switch${mod.enabled ? ' is-on' : ''}" role="switch" aria-checked="${mod.enabled}" data-mact="toggle" title="${escapeHtml(mod.enabled ? tr('Выключить', 'Disable') : tr('Включить', 'Enable'))}">
             <span class="ag-cr-switch-knob"></span>
           </button>
         </div>
@@ -3135,9 +3303,10 @@
       renderPane(true);
       try {
         const result = await creativeApi.callHost('catalog:updateMod', { modId: mod.id }, CATALOG_RPC_TIMEOUT_MS);
-        showNotice(`Мод «${mod.manifest.name}» обновлён до v${result?.version || availableUpdate?.version}!`);
+        const nextVer = result?.version || availableUpdate?.version;
+        showNotice(tr(`Мод «${modDisplayName}» обновлён до v${nextVer}!`, `Mod "${modDisplayName}" updated to v${nextVer}!`));
       } catch (err) {
-        showNotice(`Ошибка обновления: ${err?.message || err}`, 5000);
+        showNotice(`${tr('Ошибка обновления', 'Update error')}: ${err?.message || err}`, 5000);
       } finally {
         busyCatalogModIds.delete(mod.id);
         renderPane(true);
@@ -3146,7 +3315,7 @@
 
     cardElement.querySelector('[data-mact="toggle"]')?.addEventListener('click', () => {
       creativeApi.callHost('creative:toggleMod', { modId: mod.id, enabled: !mod.enabled }).catch((err) => {
-        showNotice(`Ошибка переключения: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка переключения', 'Toggle error')}: ${err?.message || err}`);
       });
     });
     cardElement.querySelector('[data-mact="settings"]')?.addEventListener('click', () => {
@@ -3166,11 +3335,11 @@
       void triggerZipExport(mod.id);
     });
     cardElement.querySelector('[data-mact="delete"]')?.addEventListener('click', () => {
-      if (!window.confirm(`Удалить мод «${mod.manifest.name}» из папки mods/?`)) {
+      if (!window.confirm(tr(`Удалить мод «${modDisplayName}» из папки mods/?`, `Delete mod "${modDisplayName}" from mods/?`))) {
         return;
       }
       creativeApi.callHost('creative:deleteMod', { modId: mod.id }).catch((err) => {
-        showNotice(`Ошибка удаления: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка удаления', 'Delete error')}: ${err?.message || err}`);
       });
     });
 
@@ -3189,7 +3358,9 @@
           (mod) =>
             mod.id.includes(normalizedQuery) ||
             String(mod.manifest.name || '').toLowerCase().includes(normalizedQuery) ||
-            String(mod.manifest.description || '').toLowerCase().includes(normalizedQuery)
+            getLocalizedModName(mod.manifest).toLowerCase().includes(normalizedQuery) ||
+            String(mod.manifest.description || '').toLowerCase().includes(normalizedQuery) ||
+            getLocalizedModDescription(mod.manifest).toLowerCase().includes(normalizedQuery)
         )
       : mods;
 
@@ -3201,26 +3372,26 @@
           <div class="ag-cr-pane-title-row">
             <div>
               <h2 class="ag-cr-pane-title">Creative Mods</h2>
-              <p class="ag-cr-pane-subtitle">Модульные расширения интерфейса · 0 токенов контекста</p>
+              <p class="ag-cr-pane-subtitle">${tr('Модульные расширения интерфейса · 0 токенов контекста', 'Modular UI extensions · 0 context tokens')}</p>
             </div>
             <div class="ag-cr-header-actions">
               ${
                 availableUpdatesCount > 0
-                  ? `<button type="button" class="ag-cr-btn" data-cr-act="update-all" ${isUpdatingAll ? 'disabled' : ''}>${ICON_UPDATE}<span>${isUpdatingAll ? 'Обновление…' : `Обновить все (${availableUpdatesCount})`}</span></button>`
+                  ? `<button type="button" class="ag-cr-btn" data-cr-act="update-all" ${isUpdatingAll ? 'disabled' : ''}>${ICON_UPDATE}<span>${isUpdatingAll ? tr('Обновление…', 'Updating…') : `${tr('Обновить все', 'Update all')} (${availableUpdatesCount})`}</span></button>`
                   : ''
               }
-              <button type="button" class="ag-cr-btn is-primary" data-cr-act="open-catalog">${ICON_PLUS}<span>Добавить мод</span></button>
+              <button type="button" class="ag-cr-btn is-primary" data-cr-act="open-catalog">${ICON_PLUS}<span>${tr('Добавить мод', 'Add mod')}</span></button>
             </div>
           </div>
           <div class="ag-cr-toolbar">
             <div class="ag-cr-search-wrap">
               ${ICON_SEARCH}
-              <input type="text" class="ag-cr-search" placeholder="Поиск модов…" value="${escapeHtml(searchQuery)}"/>
+              <input type="text" class="ag-cr-search" placeholder="${escapeHtml(tr('Поиск модов…', 'Search mods…'))}" value="${escapeHtml(searchQuery)}"/>
             </div>
-            <button type="button" class="ag-cr-btn" data-cr-act="reload">Перезагрузить</button>
-            <button type="button" class="ag-cr-btn" data-cr-act="import">Импорт .zip</button>
-            <button type="button" class="ag-cr-btn" data-cr-act="open-dir">Папка mods</button>
-            <button type="button" class="ag-cr-btn${isSafeMode ? ' is-warn' : ''}" data-cr-act="safe-mode">${isSafeMode ? 'Выйти из Safe Mode' : 'Safe Mode'}</button>
+            <button type="button" class="ag-cr-btn" data-cr-act="reload">${tr('Перезагрузить', 'Reload')}</button>
+            <button type="button" class="ag-cr-btn" data-cr-act="import">${tr('Импорт .zip', 'Import .zip')}</button>
+            <button type="button" class="ag-cr-btn" data-cr-act="open-dir">${tr('Папка mods', 'Mods folder')}</button>
+            <button type="button" class="ag-cr-btn${isSafeMode ? ' is-warn' : ''}" data-cr-act="safe-mode">${isSafeMode ? tr('Выйти из Safe Mode', 'Exit Safe Mode') : 'Safe Mode'}</button>
           </div>
         </div>
         <div class="ag-cr-pane-body"></div>
@@ -3239,9 +3410,13 @@
       try {
         const result = await creativeApi.callHost('catalog:updateAll', {}, CATALOG_RPC_TIMEOUT_MS);
         const count = result?.updatedIds?.length || 0;
-        showNotice(count > 0 ? `Обновлено модов: ${count}.` : 'Все моды уже актуальны.');
+        showNotice(
+          count > 0
+            ? tr(`Обновлено модов: ${count}.`, `Updated ${count} mod(s).`)
+            : tr('Все моды уже актуальны.', 'All mods are already up to date.')
+        );
       } catch (err) {
-        showNotice(`Ошибка обновления: ${err?.message || err}`, 5000);
+        showNotice(`${tr('Ошибка обновления', 'Update error')}: ${err?.message || err}`, 5000);
       } finally {
         isUpdatingAll = false;
         renderPane(true);
@@ -3263,20 +3438,20 @@
     rightPane.querySelector('[data-cr-act="reload"]')?.addEventListener('click', async () => {
       try {
         await creativeApi.callHost('creative:reloadAll');
-        showNotice('Все моды перезагружены.');
+        showNotice(tr('Все моды перезагружены.', 'All mods reloaded.'));
       } catch (err) {
-        showNotice(`Ошибка перезагрузки: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка перезагрузки', 'Reload error')}: ${err?.message || err}`);
       }
     });
     rightPane.querySelector('[data-cr-act="import"]')?.addEventListener('click', triggerZipImport);
     rightPane.querySelector('[data-cr-act="open-dir"]')?.addEventListener('click', () => {
       creativeApi.callHost('creative:openModsFolder').catch((err) => {
-        showNotice(`Ошибка: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка', 'Error')}: ${err?.message || err}`);
       });
     });
     rightPane.querySelector('[data-cr-act="safe-mode"]')?.addEventListener('click', () => {
       creativeApi.callHost('creative:setSafeMode', { enabled: !isSafeMode }).catch((err) => {
-        showNotice(`Ошибка: ${err?.message || err}`);
+        showNotice(`${tr('Ошибка', 'Error')}: ${err?.message || err}`);
       });
     });
 
@@ -3292,8 +3467,10 @@
     if (isSafeMode) {
       const safeModeBanner = document.createElement('div');
       safeModeBanner.className = 'ag-cr-banner is-warn';
-      safeModeBanner.innerHTML =
-        '<span><strong>Safe Mode активен:</strong> все моды временно выгружены. Antigravity работает в чистом нативном режиме.</span>';
+      safeModeBanner.innerHTML = tr(
+        '<span><strong>Safe Mode активен:</strong> все моды временно выгружены. Antigravity работает в чистом нативном режиме.</span>',
+        '<span><strong>Safe Mode active:</strong> all mods are temporarily unloaded. Antigravity is running in clean native mode.</span>'
+      );
       bodyElement.appendChild(safeModeBanner);
     }
 
@@ -3301,15 +3478,18 @@
       const emptyBanner = document.createElement('div');
       emptyBanner.className = 'ag-cr-banner';
       emptyBanner.textContent = mods.length === 0
-        ? `Папка модов пуста (${snapshot?.modsDir || '~/.gemini/antigravity/creative/mods'}). Добавьте мод вручную или через «Импорт .zip».`
-        : 'По вашему запросу моды не найдены.';
+        ? tr(
+            `Папка модов пуста (${snapshot?.modsDir || '~/.gemini/antigravity/creative/mods'}). Нажмите «+ Добавить мод» или «Импорт .zip».`,
+            `Mods folder is empty (${snapshot?.modsDir || '~/.gemini/antigravity/creative/mods'}). Click "+ Add mod" or "Import .zip".`
+          )
+        : tr('По вашему запросу моды не найдены.', 'No mods match your search.');
       bodyElement.appendChild(emptyBanner);
       return;
     }
 
     const sectionHead = document.createElement('div');
     sectionHead.className = 'ag-cr-section-head';
-    sectionHead.innerHTML = `<span class="ag-cr-section-label">Mods</span><span class="ag-cr-section-count">${filteredMods.length}</span>`;
+    sectionHead.innerHTML = `<span class="ag-cr-section-label">${tr('Моды', 'Mods')}</span><span class="ag-cr-section-count">${filteredMods.length}</span>`;
     bodyElement.appendChild(sectionHead);
 
     const listElement = document.createElement('div');

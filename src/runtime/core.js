@@ -23,7 +23,12 @@
   const SETTINGS_LABEL_RE = /^(?:settings|настройки|设置|設定)$/i;
   const PLUGINS_LABEL_RE = /^(?:plugins|плагины|插件|プラグイン)$/i;
   const AUTOMATIONS_LABEL_RE = /^(?:automations|автоматизации|自动化|自動化)$/i;
-  const NEW_CONVO_LABEL_RE = /^(?:\+\s*)?(?:new conversation|новый диалог|новый чат|新对话|新しい会話)$/i;
+  const NEW_CONVO_LABEL_RE = /^(?:\+\s*)?(?:new conversation|new chat|новый разговор|новый диалог|новый чат|新对话|新しい会話)$/i;
+
+  const RU_SIDEBAR_MARKER_RE = /^(?:\+\s*)?(?:настройки|плагины|автоматизации|новый разговор|новый диалог|новый чат|проекты|этот компьютер|показать меньше|показать больше)$/i;
+  const EN_SIDEBAR_MARKER_RE = /^(?:\+\s*)?(?:settings|plugins|automations|new conversation|new chat|projects|this computer|show less|show more)$/i;
+  const RU_COMPOSER_MARKER_RE = /(?:задайте любой вопрос|локальная копия)/i;
+  const EN_COMPOSER_MARKER_RE = /(?:ask anything|local copy)/i;
 
   const FALLBACK_PAGE_ICON_SVG =
     '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/></svg>';
@@ -42,6 +47,9 @@
   let pendingRpcCalls = new Map();
   let nextRpcSequence = 1;
   let stateListeners = new Set();
+  let localeListeners = new Set();
+  let currentHostLocale = 'en';
+  let langAttrObserver = null;
   let syncTimerId = 0;
 
   // Загруженные моды: modId -> запись состояния, контекста и списка disposers
@@ -202,7 +210,14 @@
       if (canLocalFallback) {
         return Promise.resolve(applyLocalFallbackMutation(action, payload));
       }
-      return Promise.reject(new Error('Включите плагин Antigravity Creative в Plugins для связи с хостом'));
+      return Promise.reject(
+        new Error(
+          translateByLocale(
+            'Включите плагин Antigravity Creative в Plugins для связи с хостом',
+            'Enable the Antigravity Creative plugin in Plugins to connect to host'
+          )
+        )
+      );
     }
 
     const requestId = `cr-${Date.now()}-${nextRpcSequence}`;
@@ -219,7 +234,14 @@
           resolve(applyLocalFallbackMutation(action, payload));
           return;
         }
-        reject(new Error('Хост не отвечает (включите Antigravity Creative в Plugins)'));
+        reject(
+          new Error(
+            translateByLocale(
+              'Хост не отвечает (включите Antigravity Creative в Plugins)',
+              'Host is not responding (enable Antigravity Creative in Plugins)'
+            )
+          )
+        );
       }, effectiveTimeoutMs);
 
       pendingRpcCalls.set(requestId, { resolve, reject, timerId });
@@ -941,14 +963,223 @@
   }
 
   /**
-   * Считывает текст активного селектора модели в главном чате (например «Gemini Neon XHigh»).
+   * Нормализует склеенный текст из соседних `<span>` в селекторе модели
+   * (например `"Gemini NeonСверхвысокий"` → `"Gemini Neon Сверхвысокий"`).
+   */
+  function normalizeModelLabelText(rawText) {
+    return String(rawText || '')
+      .replace(/([A-Za-z0-9])([\u0400-\u04FF])/g, '$1 $2')
+      .replace(/([\u0400-\u04FF])([A-Za-z])/g, '$1 $2')
+      .replace(/([a-z])([A-Z][a-z])/g, '$1 $2')
+      .replace(/([a-z])(XHigh|XLow)(?=$|[^A-Za-z0-9])/g, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /**
+   * Собирает текст из всех текстовых узлов элемента через пробел, чтобы соседние `<span>` не слипались.
+   */
+  function extractReadableElementText(element) {
+    if (!element) {
+      return '';
+    }
+    const textParts = [];
+    const collectTextNodes = (node) => {
+      if (!node) {
+        return;
+      }
+      if (node.nodeType === 3) {
+        const piece = String(node.nodeValue || '').trim();
+        if (piece) {
+          textParts.push(piece);
+        }
+        return;
+      }
+      if (node.nodeType === 1 && node.childNodes && node.childNodes.length > 0) {
+        for (let i = 0; i < node.childNodes.length; i += 1) {
+          collectTextNodes(node.childNodes[i]);
+        }
+      }
+    };
+    collectTextNodes(element);
+    const joined = textParts.length > 0 ? textParts.join(' ') : String(element.textContent || '');
+    return normalizeModelLabelText(joined);
+  }
+
+  /**
+   * Приводит сырой код языка (`ru-RU`, `en-US` и т.п.) к поддерживаемому коду `'ru'` или `'en'`.
+   */
+  function normalizeLocaleCode(rawLocale) {
+    const cleaned = String(rawLocale || '').trim().toLowerCase();
+    if (/^ru(?:$|[-_])/.test(cleaned)) {
+      return 'ru';
+    }
+    return 'en';
+  }
+
+  /**
+   * Определяет активный язык интерфейса Antigravity (`'ru'` или `'en'`).
+   * Приоритет: живые DOM-маркеры сайдбара/композера (надёжнее `<html lang="en">` в Electron)
+   * → `document.documentElement.lang` / `document.body.lang` → `navigator.language`.
+   */
+  function detectHostLocale() {
+    let ruScore = 0;
+    let enScore = 0;
+
+    try {
+      const sidebarElement = findSidebar();
+      if (sidebarElement) {
+        const sidebarControls = sidebarElement.querySelectorAll('button, a, [role="button"], span, div');
+        const scanLimit = Math.min(sidebarControls.length, 180);
+        for (let i = 0; i < scanLimit; i += 1) {
+          const element = sidebarControls[i];
+          if (
+            !element ||
+            element.closest?.('[data-ag-cr-owned="1"], .ag-cr-sidebar-footer-host, .ag-cr-sidebar-page-nav, [data-testid="conversation-row-sidebar"]')
+          ) {
+            continue;
+          }
+          if (element.children && element.children.length > 2) {
+            continue;
+          }
+          const text = String(element.textContent || '').trim();
+          const ariaLabel = String(element.getAttribute?.('aria-label') || '').trim();
+          const sample = text || ariaLabel;
+          if (!sample || sample.length > 40) {
+            continue;
+          }
+          if (RU_SIDEBAR_MARKER_RE.test(sample)) {
+            ruScore += 1;
+          } else if (EN_SIDEBAR_MARKER_RE.test(sample)) {
+            enScore += 1;
+          }
+        }
+      }
+
+      if (ruScore === 0 && enScore === 0) {
+        const composerInput = document.querySelector(
+          '[data-testid="agent-input-box"] [data-placeholder], [data-testid="agent-input-box"] textarea, [data-testid="agent-input-box"] [contenteditable="true"], .surface-composer-card [data-placeholder]'
+        );
+        if (composerInput) {
+          const hintText = [
+            composerInput.getAttribute?.('data-placeholder'),
+            composerInput.getAttribute?.('placeholder'),
+            composerInput.getAttribute?.('aria-label'),
+          ]
+            .filter(Boolean)
+            .join(' ');
+          if (RU_COMPOSER_MARKER_RE.test(hintText)) {
+            ruScore += 2;
+          } else if (EN_COMPOSER_MARKER_RE.test(hintText)) {
+            enScore += 2;
+          }
+        }
+      }
+    } catch {
+      // Игнорируем временную ошибку обхода DOM при перестроении окна
+    }
+
+    if (ruScore > enScore) {
+      return 'ru';
+    }
+    if (enScore > ruScore) {
+      return 'en';
+    }
+
+    const docLang = String(document.documentElement?.lang || document.body?.lang || '').trim();
+    if (docLang) {
+      return normalizeLocaleCode(docLang);
+    }
+
+    const navLang = typeof navigator !== 'undefined' ? String(navigator.language || '') : '';
+    if (navLang) {
+      return normalizeLocaleCode(navLang);
+    }
+
+    return 'en';
+  }
+
+  /**
+   * Возвращает текущую активную локаль интерфейса Antigravity (`'ru'` или `'en'`).
+   */
+  function getHostLocale() {
+    return currentHostLocale;
+  }
+
+  /**
+   * Перепроверяет активную локаль Antigravity и при смене уведомляет моды и UI настроек.
+   */
+  function refreshHostLocale() {
+    const nextLocale = detectHostLocale();
+    if (nextLocale === currentHostLocale) {
+      return currentHostLocale;
+    }
+    const previousLocale = currentHostLocale;
+    currentHostLocale = nextLocale;
+
+    for (const listener of Array.from(localeListeners)) {
+      try {
+        listener(nextLocale, previousLocale);
+      } catch {
+        // Ошибка в подписчике локали одного мода не должна срывать остальных
+      }
+    }
+    notifyStateListeners();
+    return currentHostLocale;
+  }
+
+  /**
+   * Подписывает колбэк на смену активного языка интерфейса Antigravity.
+   */
+  function subscribeHostLocale(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    localeListeners.add(listener);
+    return () => localeListeners.delete(listener);
+  }
+
+  /**
+   * Возвращает локализованную строку по активному языку Antigravity.
+   * Поддерживает вызов `t({ ru: '...', en: '...' }, params)` или `t('Русский', 'English')`.
+   */
+  function translateByLocale(translationsOrRu, paramsOrEn) {
+    let rawText = '';
+    let interpolationParams = null;
+
+    if (typeof translationsOrRu === 'string') {
+      rawText = currentHostLocale === 'ru'
+        ? translationsOrRu
+        : (typeof paramsOrEn === 'string' ? paramsOrEn : translationsOrRu);
+    } else if (translationsOrRu && typeof translationsOrRu === 'object') {
+      rawText = String(
+        translationsOrRu[currentHostLocale] ??
+          translationsOrRu.en ??
+          translationsOrRu.ru ??
+          ''
+      );
+      if (paramsOrEn && typeof paramsOrEn === 'object') {
+        interpolationParams = paramsOrEn;
+      }
+    }
+
+    if (!interpolationParams) {
+      return rawText;
+    }
+    return rawText.replace(/\{([a-z0-9_]+)\}/gi, (_match, key) =>
+      Object.prototype.hasOwnProperty.call(interpolationParams, key) ? String(interpolationParams[key]) : `{${key}}`
+    );
+  }
+
+  /**
+   * Считывает текст активного селектора модели в главном чате (например «Gemini Neon Сверхвысокий»).
    */
   function getActiveModelLabel() {
     const triggers = document.querySelectorAll('[data-testid="model-selector-trigger"]');
     for (let i = 0; i < triggers.length; i += 1) {
       const trigger = triggers[i];
       if (!isSecondaryPaneNode(trigger) && isVisuallyVisible(trigger, 30, 14)) {
-        const labelText = String(trigger.textContent || '').trim();
+        const labelText = extractReadableElementText(trigger);
         if (labelText) {
           return labelText;
         }
@@ -2567,6 +2798,27 @@
         getActiveModelLabel,
         isMotionReduced,
         getColorScheme,
+        getLocale: getHostLocale,
+      },
+
+      i18n: {
+        getLocale: getHostLocale,
+        onChange(listener) {
+          if (typeof listener !== 'function') {
+            return () => {};
+          }
+          const wrappedListener = (nextLocale, prevLocale) => {
+            try {
+              listener(nextLocale, prevLocale);
+            } catch (err) {
+              recordModError(modId, err);
+            }
+          };
+          const unsubscribe = subscribeHostLocale(wrappedListener);
+          trackDisposer(unsubscribe);
+          return unsubscribe;
+        },
+        t: translateByLocale,
       },
 
       slots: {
@@ -2928,6 +3180,7 @@
     }
     isRuntimeActive = true;
     runtimeVersion = payload?.version || '1.0.0';
+    currentHostLocale = detectHostLocale();
     document.documentElement.setAttribute('data-ag-cr-active', '1');
     ensureCoreStyle(payload?.baseCss || '');
     applyHostSnapshot(payload?.snapshot || { mods: [], safeMode: false, staticConflicts: {} });
@@ -2936,11 +3189,26 @@
       window.__agCreative._initSettingsUi();
     }
 
+    if (typeof MutationObserver === 'function' && document.documentElement) {
+      try {
+        langAttrObserver = new MutationObserver(() => {
+          refreshHostLocale();
+        });
+        langAttrObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['lang'],
+        });
+      } catch {
+        // Игнорируем ошибку наблюдения за атрибутом lang
+      }
+    }
+
     syncTickCount = 0;
     syncTimerId = window.setInterval(() => {
       if (!isRuntimeActive || document.hidden) {
         return;
       }
+      refreshHostLocale();
       syncSidebarFooterSlot();
       syncSidebarPagesSlot();
       syncTickCount += 1;
@@ -2959,6 +3227,15 @@
     if (syncTimerId) {
       window.clearInterval(syncTimerId);
       syncTimerId = 0;
+    }
+
+    if (langAttrObserver) {
+      try {
+        langAttrObserver.disconnect();
+      } catch {
+        // Обсервер мог быть уже отключён
+      }
+      langAttrObserver = null;
     }
 
     if (sidebarNavClickHandler) {
@@ -3029,6 +3306,7 @@
     }
     pendingRpcCalls.clear();
     stateListeners.clear();
+    localeListeners.clear();
     runtimeClaims.clear();
     domDecorations.clear();
     exposedModApis.clear();
@@ -3068,6 +3346,14 @@
     _onHostReply: onHostReply,
     _initSettingsUi: null,
     _destroySettingsUi: null,
+    i18n: {
+      getLocale: getHostLocale,
+      onChange: subscribeHostLocale,
+      t: translateByLocale,
+      detectLocale: detectHostLocale,
+      refreshLocale: refreshHostLocale,
+      normalizeModelLabelText,
+    },
     dom: { escapeHtml, findSidebar, isVisuallyVisible },
   };
 })();

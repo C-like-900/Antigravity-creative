@@ -63,6 +63,61 @@
 - **Режим вписывания (`iconFit`):** `"cover"` (по умолчанию — заполняет скруглённый квадрат без полей, идеально для фото/арта) или `"contain"` (с аккуратным внутренним отступом, удобно для прозрачных логотипов).
 - **Рекомендации:** квадратное изображение `128×128` или `256×256` px (`webp`/`png`/`jpg`), размер файла строго до `512 КБ`. В `renderer.js` готовый data URL также доступен через `ctx.iconUrl`.
 
+### Локализация манифеста (`manifest.i18n`)
+
+Ядро автоматически определяет активный язык интерфейса Antigravity (`ru` / `en`) и переводит собственный UI (`Creative Mods`, `Каталог модов`, карточки настроек). Чтобы название, описание, настройки и причины связей вашего мода также автоматически переключались между языками, добавьте опциональный блок `i18n` в `manifest.json`:
+
+```json
+{
+  "id": "my-mod",
+  "name": "My Mod",
+  "description": "Краткое описание на русском.",
+  "relations": [
+    { "mod": "accounts", "type": "integrates", "reason": "Разбивает статистику по аккаунтам." }
+  ],
+  "settings": [
+    { "type": "section", "label": "Основные", "description": "Базовые опции." },
+    {
+      "key": "mode",
+      "type": "segmented",
+      "label": "Режим",
+      "description": "Выберите режим работы.",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": "Авто" },
+        { "value": "compact", "label": "Компактный" }
+      ]
+    }
+  ],
+  "i18n": {
+    "en": {
+      "description": "Short description in English.",
+      "relations": {
+        "accounts": "Splits statistics per account."
+      },
+      "sections": {
+        "Основные": { "label": "General", "description": "Basic options." }
+      },
+      "settings": {
+        "mode": {
+          "label": "Mode",
+          "description": "Choose operating mode.",
+          "options": {
+            "auto": "Auto",
+            "compact": "Compact"
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+- Для секций (`type: "section"`) ключом в `sections` может быть либо `section.key` (если задан), либо исходный `section.label`.
+- Для полей в `settings[key]` поддерживаются: `label`, `description`, `placeholder`, `unit`, `buttonLabel` и словарь `options: { [value]: "Перевод" }`.
+- Поля `name`, `description` и `relations` из `i18n` автоматически пробрасываются в `catalog.json` и используются в карточках каталога модов.
+- Блок полностью обратно совместим: если `i18n` не задан, отображаются базовые строки манифеста.
+
 ## Взаимодействие между модами (`relations`, `whenMod`, `ctx.mods`)
 
 Если ваш мод зависит от другого мода, модифицирует его или открывает дополнительные функции при его наличии — **обязательно объявите связь в `manifest.json` (`relations`) и используйте `ctx.mods`**.
@@ -131,6 +186,10 @@ if (hostCtx.mods.isActive('accounts')) {
 
 - **Жизненный цикл:** `ctx.onDispose(fn)`, `ctx.addEventListener(target, type, fn, opts)`, `ctx.setInterval(fn, ms)`, `ctx.setTimeout(fn, ms)`, `ctx.observeMutation(el, cb, opts)`, `ctx.observeResize(el, cb)`, `ctx.injectCss(cssText, suffix)`.
 - **Настройки:** `ctx.settings.get(key)`, `ctx.settings.all()`, `ctx.settings.set(key, val)`, `ctx.settings.onChange((next, prev) => ...)`, `ctx.settings.onAction(buttonKey, () => ...)`.
+- **Локализация (`ctx.i18n`):**
+  - `ctx.i18n.getLocale()` → `'ru' | 'en'` — активный язык интерфейса Antigravity (приоритетно по живым DOM-маркерам сайдбара/композера, затем `html.lang`, затем `navigator.language`).
+  - `ctx.i18n.onChange((nextLocale, prevLocale) => ...)` — реактивная подписка на смену языка Antigravity без перезагрузки окна (автоочистка при выгрузке мода).
+  - `ctx.i18n.t({ ru: 'Осталось: {n}', en: 'Left: {n}' }, { n: 5 })` или `ctx.i18n.t('Русский', 'English')` — быстрый выбор локализованной строки.
 - **Межмодовое взаимодействие:** `ctx.mods.isInstalled(id)`, `ctx.mods.isActive(id)`, `ctx.mods.getInfo(id)`, `ctx.mods.expose(api)`, `ctx.mods.getApi(id)`, `ctx.mods.whenActive(id, cb)`, `ctx.mods.whenApi(id, cb)`, `ctx.mods.patchStyle(targetId, css, opts)`.
 - **Хранилище:** `await ctx.storage.get()`, `await ctx.storage.set(obj)` → сохраняется в `~/.gemini/antigravity/creative/data/<mod-id>.json`.
 - **Node RPC:** `await ctx.rpc.call('methodName', args)` → вызывает метод из `backend.mjs`.
@@ -138,7 +197,7 @@ if (hostCtx.mods.isActive('accounts')) {
   - `ctx.slots.registerSidebarFooter({ id, order, mount(hostEl) })` — виджет над `⚙ Settings` в левом сайдбаре.
   - `ctx.slots.registerSidebarPage({ id, label, iconSvg, order, render(hostEl, { close }) })` — нативный пункт под `Plugins` в сайдбаре + полноэкранная страница в основном окне с автоматическим верхним отступом под нативный titlebar.
 - **DOM-якоря:** `ctx.dom.findSidebar()`, `ctx.dom.findVisibleChatRoot()`, `ctx.dom.findVisibleHomeRoot()`, `ctx.dom.findPersistentStageRoot(view)`, `ctx.dom.findRoundedSheetFrame(activeEl, stageRoot)`, `ctx.dom.decorate(el, claimTag)`.
-- **Состояние Antigravity:** `ctx.state.getReduxState()`, `ctx.state.getActiveConversationId()`, `ctx.state.getTrajectorySummaries()`, `ctx.state.isSummaryRunning(sum)`, `ctx.state.isSummaryWaiting(sum)`, `ctx.state.getActiveModelLabel()`, `ctx.state.isMotionReduced()`, `ctx.state.getColorScheme()`.
+- **Состояние Antigravity:** `ctx.state.getReduxState()`, `ctx.state.getActiveConversationId()`, `ctx.state.getTrajectorySummaries()`, `ctx.state.isSummaryRunning(sum)`, `ctx.state.isSummaryWaiting(sum)`, `ctx.state.getActiveModelLabel()` (автоматически разлепляет соседние `<span>` вроде `"Gemini NeonСверхвысокий"`), `ctx.state.getLocale()`, `ctx.state.isMotionReduced()`, `ctx.state.getColorScheme()`.
 - **Конфликты:** объявляйте `claims` в `manifest.json` и вызывайте `ctx.claim('...')` / `ctx.dom.decorate(el, '...')`, чтобы детектор конфликтов корректно предупреждал пользователя.
 
 ## Node Backend API (`backend.mjs`)

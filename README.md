@@ -1,21 +1,35 @@
+**Русский** | [English](./README.en.md)
+
 # Antigravity Creative
 
-Чистая кроссплатформенная платформа кастомизации и менеджмента модов для **Google Antigravity** (Windows / macOS / Linux).
+Менеджер модов и тем для **Google Antigravity** (Windows, macOS, Linux).
 
-- **Чистый нативный UI/UX по умолчанию** — 0 встроенных модов из коробки, без навязанных панелей, баннеров и чужих фич.
-- **0 токенов в контексте модели** — 0 MCP-инструментов, 0 AI-скиллов и 0 внешних npm-зависимостей.
-- **Нативное управление в `⚙ Settings → ANTIGRAVITY CREATIVE`** — список модов, включение/выключение, встроенные подстраницы настроек, фото-иконки, межмодовые связи (`requires`, `modifies`, `integrates`), импорт/экспорт `.zip`, Safe Mode.
-- **Каталог модов и автообновления через GitHub Releases** — кнопка **«+ Добавить мод»** открывает встроенный каталог модов с установкой в 1 клик, авто-разрешением зависимостей `requires`, прямым импортом по ссылке GitHub и индивидуальным автообновлением для каждого мода.
-- **3-уровневый детектор конфликтов** — мягкое предупреждение при пересечении слотов, CSS-переменных, CSS-селекторов или DOM-элементов + управление приоритетом (`↑` / `↓`).
-- **Нулевой шаг сборки и авто-hot-reload** — моды хранятся в `~/.gemini/antigravity/creative/mods/<id>/` и обновляются сразу при сохранении файла.
+Позволяет менять оформление приложения, добавлять виджеты, дашборды и удобные инструменты прямо в интерфейс Antigravity — без влияния на работу моделей и без лишней нагрузки на контекст.
+
+<p align="center">
+  <img src="./docs/screenshots/creative-mods.png" alt="Раздел Creative Mods в настройках Antigravity" width="880" />
+</p>
+
+## Зачем это нужно
+
+- **Ничего лишнего после установки.** Само приложение добавляет только раздел **Creative Mods** в настройки Antigravity — дальше вы сами выбираете, какие моды ставить.
+- **Встроенный каталог модов.** Темы и расширения ставятся в один клик прямо из настроек и сами обновляются при выходе новых версий.
+- **Живые настройки.** Все параметры модов применяются сразу, без перезапуска окна.
+- **Поддержка русского и английского языков.** Интерфейс автоматически подстраивается под выбранный язык Antigravity.
+- **Безопасный режим и быстрый откат.** Любой мод отключается одним тумблером; при выключении плагина в разделе «Плагины» интерфейс возвращается к стандартному виду.
+
+<p align="center">
+  <img src="./docs/screenshots/mod-catalog.png" alt="Встроенный каталог модов" width="435" />
+  <img src="./docs/screenshots/mod-settings.png" alt="Настройки отдельного мода" width="435" />
+</p>
 
 ---
 
-## Быстрая установка
+## Установка
 
-Требуется только **Node.js 20+** (внешние npm-зависимости не нужны).
+Понадобится установленный **Node.js 20+** ([скачать с nodejs.org](https://nodejs.org/)).
 
-### Способ 1 — в 1 команду (рекомендуется)
+### Способ 1 — в одну команду
 
 **Windows (PowerShell):**
 ```powershell
@@ -27,37 +41,54 @@ irm https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scrip
 curl -fsSL https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scripts/install-remote.sh | bash
 ```
 
-### Способ 2 — скачать готовый релиз (Windows без терминала)
+### Способ 2 — без терминала (Windows)
 
-1. Откройте страницу [**Releases**](https://github.com/C-like-900/Antigravity-creative/releases/latest) и скачайте **`antigravity-creative.zip`**.
+1. Скачайте **`antigravity-creative.zip`** со страницы [Releases](https://github.com/C-like-900/Antigravity-creative/releases/latest).
 2. Распакуйте архив в любую папку.
-3. На **Windows** запустите **`Install-Windows.bat`** двойным кликом (на **macOS / Linux** выполните `node scripts/install.mjs`).
-4. Откройте **Antigravity → `⚙ Settings` → `ANTIGRAVITY CREATIVE` → `Creative Mods` → `+ Добавить мод`** — все официальные моды ставятся в 1 клик!
+3. Запустите **`Install-Windows.bat`** двойным кликом.
 
-### Удаление
+### Важный шаг: запуск Antigravity с отладочным портом
 
-- Из распакованного архива: запустите **`Uninstall-Windows.bat`** (или `node scripts/install.mjs --uninstall`).
-- В 1 команду (Windows PowerShell):
-  ```powershell
-  $env:AG_CREATIVE_UNINSTALL='1'; irm https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scripts/install-remote.ps1 | iex
-  ```
-- Ваши моды и настройки в `~/.gemini/antigravity/creative/` сохраняются (для полного удаления добавьте `--purge-data` / `-PurgeData`).
+Чтобы моды могли подключаться к окну Antigravity, приложение нужно запускать с флагом `--remote-debugging-port=0`:
 
-> **Примечание по CDP:** для живой инъекции модов Antigravity должен быть запущен с флагом `--remote-debugging-port=0`. При выключении плагина **Antigravity Creative** в разделе **Plugins** весь инжектированный DOM и CSS откатывается мгновенно.
+- **Windows:** нажмите правой кнопкой по ярлыку Antigravity → **Свойства** → в поле **Объект** допишите в конце через пробел `--remote-debugging-port=0` → **ОК** и перезапустите Antigravity.
+- **macOS / Linux:** запускайте Antigravity с аргументом `--remote-debugging-port=0`.
+
+После запуска откройте **Настройки → Creative Mods → `+ Добавить мод`** — там уже ждут готовые моды.
 
 ---
 
-## Экосистема репозиториев
+## Готовые моды
 
-- **Платформа (ядро):** [`C-like-900/Antigravity-creative`](https://github.com/C-like-900/Antigravity-creative)
-- **Каталог модов (реестр):** [`C-like-900/Antigravity-creative-registry`](https://github.com/C-like-900/Antigravity-creative-registry)
-- **Официальные моды (7 модов):** [`C-like-900/Antigravity-creative-mods`](https://github.com/C-like-900/Antigravity-creative-mods) (`Accounts`, `Emoji Chat`, `Extra Send`, `Pixel Ember`, `Quota Dock`, `Separator`, `Token Usage`).
+Все официальные моды собраны в отдельном репозитории со скриншотами каждого: **[Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)**
 
-## Разработка и публикация своих модов
+- **Pixel Ember** — живая пиксельная огненная тема для чата и сайдбара.
+- **Quota Dock** — компактный виджет 5-часовых и недельных лимитов над кнопкой «Настройки».
+- **Accounts** — переключение аккаунтов и просмотр лимитов по моделям прямо в сайдбаре.
+- **Token Usage** — графики и тепловая карта расхода токенов по дням, моделям и проектам.
+- **Extra Send** — радиальное меню на кнопке отправки: отложенная отправка, рассылка в несколько чатов и ожидание сброса лимитов.
+- **Separator** — разделяет выбор модели и уровня рассуждений на две удобные кнопки.
+- **Emoji Chat** — автоматически подбирает подходящий эмодзи к каждому чату.
 
-- Подробное руководство по SDK, манифесту, фото-иконкам и межмодовым связям: [SDK.md](./SDK.md).
-- Шаблон собственного реестра и workflow авторелиза `.zip`: [`registry-template/`](./registry-template/).
-- Опубликовать свой мод в официальном каталоге можно прямо из UI кнопкой **«Опубликовать свой мод»** или через [форму публикации](https://github.com/C-like-900/Antigravity-creative-registry/issues/new?template=submit-mod.yml).
+---
+
+## Удаление
+
+- Если скачивали архив: запустите **`Uninstall-Windows.bat`** (или `node scripts/install.mjs --uninstall`).
+- В одну команду (Windows PowerShell):
+  ```powershell
+  $env:AG_CREATIVE_UNINSTALL='1'; irm https://raw.githubusercontent.com/C-like-900/Antigravity-creative/main/scripts/install-remote.ps1 | iex
+  ```
+
+Ваши установленные моды и настройки в `~/.gemini/antigravity/creative/` сохраняются. Если нужно удалить и их, добавьте флаг `--purge-data` (`-PurgeData`).
+
+---
+
+## Ссылки и разработка модов
+
+- **Официальные моды (со скриншотами):** [Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)
+- **Каталог модов и публикация своих расширений:** [Antigravity-creative-registry](https://github.com/C-like-900/Antigravity-creative-registry)
+- **Документация для разработчиков модов:** [SDK.md](./SDK.md)
 
 ## Лицензия
 

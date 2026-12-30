@@ -40,6 +40,7 @@ const SAFE_ICON_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif|avif|svg\+x
 const GITHUB_SLUG_SEGMENT_RE = /^[a-z0-9_.-]+$/i;
 const JS_SCRIPT_FILE_RE = /\.(?:mjs|js)$/i;
 const PER_MOD_RELEASE_TAG_RE = /^[a-z0-9][a-z0-9._-]*[-@/]v?\d/i;
+const LOCALE_CODE_RE = /^[a-z]{2}(?:-[a-z0-9]{2,8})?$/i;
 const RELEASES_PER_PAGE = 100;
 const MAX_RELEASE_PAGES = 3;
 
@@ -523,6 +524,45 @@ async function downloadBufferWithLimit(url, timeoutMs, maxBytes) {
 }
 
 /**
+ * Нормализует компактные переводы карточки каталога (`name`, `description`, `relations`).
+ */
+function normalizeCatalogI18n(rawI18n) {
+  if (!rawI18n || typeof rawI18n !== 'object' || Array.isArray(rawI18n)) {
+    return {};
+  }
+  const normalized = {};
+  for (const [rawLocale, rawEntry] of Object.entries(rawI18n)) {
+    const locale = String(rawLocale || '').trim().toLowerCase();
+    if (!LOCALE_CODE_RE.test(locale) || !rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+      continue;
+    }
+    const cleanEntry = {};
+    if (typeof rawEntry.name === 'string' && rawEntry.name.trim()) {
+      cleanEntry.name = rawEntry.name.trim().slice(0, 80);
+    }
+    if (typeof rawEntry.description === 'string' && rawEntry.description.trim()) {
+      cleanEntry.description = rawEntry.description.trim().slice(0, 320);
+    }
+    if (rawEntry.relations && typeof rawEntry.relations === 'object' && !Array.isArray(rawEntry.relations)) {
+      const cleanRelations = {};
+      for (const [relModId, relReason] of Object.entries(rawEntry.relations)) {
+        const cleanModId = String(relModId || '').trim().toLowerCase();
+        if (MOD_ID_RE.test(cleanModId) && typeof relReason === 'string' && relReason.trim()) {
+          cleanRelations[cleanModId] = relReason.trim().slice(0, 240);
+        }
+      }
+      if (Object.keys(cleanRelations).length > 0) {
+        cleanEntry.relations = cleanRelations;
+      }
+    }
+    if (Object.keys(cleanEntry).length > 0) {
+      normalized[locale] = cleanEntry;
+    }
+  }
+  return normalized;
+}
+
+/**
  * Нормализует одну запись мода из удалённого `catalog.json`.
  */
 function normalizeCatalogModEntry(rawEntry, sourceCatalogUrl) {
@@ -609,6 +649,7 @@ function normalizeCatalogModEntry(rawEntry, sourceCatalogUrl) {
     iconFit: rawEntry.iconFit === 'contain' ? 'contain' : 'cover',
     hasBackend: Boolean(rawEntry.hasBackend),
     relations,
+    i18n: normalizeCatalogI18n(rawEntry.i18n),
     sourceCatalogUrl,
   };
 }

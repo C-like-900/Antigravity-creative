@@ -1462,8 +1462,8 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 2px;
+  gap: 4px;
+  margin-top: 0;
 }
 
 .ag-cr-sidebar-page-btn {
@@ -1477,7 +1477,7 @@
   border: 0;
   border-radius: var(--ag-cr-sb-radius, 8px);
   background: transparent;
-  color: color-mix(in srgb, var(--foreground, currentColor) 68%, var(--muted-foreground, color-mix(in srgb, var(--foreground, currentColor) 55%, transparent)));
+  color: var(--foreground, currentColor);
   font-family: inherit;
   font-size: var(--ag-cr-sb-size, 13px);
   font-weight: var(--ag-cr-sb-weight, 400);
@@ -1492,7 +1492,6 @@
   width: var(--ag-cr-sb-icon-size, 15px);
   height: var(--ag-cr-sb-icon-size, 15px);
   color: currentColor;
-  opacity: 0.78;
 }
 
 .ag-cr-sidebar-page-btn:hover {
@@ -1505,11 +1504,6 @@
   background: var(--sidebar-secondary, var(--secondary, color-mix(in srgb, var(--foreground, currentColor) 12%, transparent)));
   color: var(--foreground, currentColor);
   font-weight: 500;
-}
-
-.ag-cr-sidebar-page-btn:hover svg,
-.ag-cr-sidebar-page-btn.is-active svg {
-  opacity: 1;
 }
 
 /* Снимаем активный фон нативного пункта сайдбара (Plugins/Automations/чата),

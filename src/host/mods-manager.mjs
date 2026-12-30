@@ -34,6 +34,8 @@ const MAX_REPORTED_CONFLICT_TARGETS = 8;
 const HOT_RELOAD_DEBOUNCE_MS = 220;
 const VALID_RELATION_TYPES = new Set(['requires', 'modifies', 'integrates']);
 const MAX_RELATION_REASON_LENGTH = 240;
+const LOCALE_CODE_RE = /^[a-z]{2}(?:-[a-z0-9]{2,8})?$/i;
+const MAX_I18N_LOCALES = 12;
 
 const ICON_MAX_BYTES = 512 * 1024;
 const ICON_MAX_DATA_URL_LENGTH = Math.ceil(ICON_MAX_BYTES * 1.4) + 128;
@@ -267,6 +269,134 @@ function normalizeManifestRelations(rawRelations, selfModId) {
 }
 
 /**
+ * Санитизирует блок локализации `manifest.i18n` (`{ en: { name, description, relations, sections, settings } }`).
+ * Не ломает существующие моды без `i18n` и безопасно отбрасывает некорректные ключи.
+ */
+function normalizeManifestI18n(rawI18n) {
+  if (!rawI18n || typeof rawI18n !== 'object' || Array.isArray(rawI18n)) {
+    return {};
+  }
+
+  const normalizedByLocale = {};
+  let localeCount = 0;
+
+  for (const [rawLocale, rawLocaleData] of Object.entries(rawI18n)) {
+    if (localeCount >= MAX_I18N_LOCALES) {
+      break;
+    }
+    const localeCode = String(rawLocale || '').trim().toLowerCase();
+    if (!LOCALE_CODE_RE.test(localeCode) || !rawLocaleData || typeof rawLocaleData !== 'object' || Array.isArray(rawLocaleData)) {
+      continue;
+    }
+
+    const localeEntry = {};
+    if (typeof rawLocaleData.name === 'string' && rawLocaleData.name.trim()) {
+      localeEntry.name = rawLocaleData.name.trim().slice(0, 80);
+    }
+    if (typeof rawLocaleData.description === 'string' && rawLocaleData.description.trim()) {
+      localeEntry.description = rawLocaleData.description.trim().slice(0, 320);
+    }
+
+    if (rawLocaleData.relations && typeof rawLocaleData.relations === 'object' && !Array.isArray(rawLocaleData.relations)) {
+      const normalizedRelations = {};
+      for (const [rawModId, rawReason] of Object.entries(rawLocaleData.relations)) {
+        const cleanModId = String(rawModId || '').trim().toLowerCase();
+        if (MOD_ID_RE.test(cleanModId) && typeof rawReason === 'string' && rawReason.trim()) {
+          normalizedRelations[cleanModId] = rawReason.trim().slice(0, MAX_RELATION_REASON_LENGTH);
+        }
+      }
+      if (Object.keys(normalizedRelations).length > 0) {
+        localeEntry.relations = normalizedRelations;
+      }
+    }
+
+    if (rawLocaleData.sections && typeof rawLocaleData.sections === 'object' && !Array.isArray(rawLocaleData.sections)) {
+      const normalizedSections = {};
+      for (const [sectionKey, rawSectionText] of Object.entries(rawLocaleData.sections)) {
+        const cleanKey = String(sectionKey || '').trim().slice(0, 120);
+        if (!cleanKey) {
+          continue;
+        }
+        if (typeof rawSectionText === 'string' && rawSectionText.trim()) {
+          normalizedSections[cleanKey] = { label: rawSectionText.trim().slice(0, 120) };
+        } else if (rawSectionText && typeof rawSectionText === 'object' && !Array.isArray(rawSectionText)) {
+          const sectionPatch = {};
+          if (typeof rawSectionText.label === 'string' && rawSectionText.label.trim()) {
+            sectionPatch.label = rawSectionText.label.trim().slice(0, 120);
+          }
+          if (typeof rawSectionText.description === 'string' && rawSectionText.description.trim()) {
+            sectionPatch.description = rawSectionText.description.trim().slice(0, 320);
+          }
+          if (Object.keys(sectionPatch).length > 0) {
+            normalizedSections[cleanKey] = sectionPatch;
+          }
+        }
+      }
+      if (Object.keys(normalizedSections).length > 0) {
+        localeEntry.sections = normalizedSections;
+      }
+    }
+
+    if (rawLocaleData.settings && typeof rawLocaleData.settings === 'object' && !Array.isArray(rawLocaleData.settings)) {
+      const normalizedSettings = {};
+      for (const [fieldKey, rawFieldText] of Object.entries(rawLocaleData.settings)) {
+        const cleanFieldKey = String(fieldKey || '').trim().slice(0, 80);
+        if (!cleanFieldKey) {
+          continue;
+        }
+        if (typeof rawFieldText === 'string' && rawFieldText.trim()) {
+          normalizedSettings[cleanFieldKey] = { label: rawFieldText.trim().slice(0, 120) };
+          continue;
+        }
+        if (!rawFieldText || typeof rawFieldText !== 'object' || Array.isArray(rawFieldText)) {
+          continue;
+        }
+        const fieldPatch = {};
+        if (typeof rawFieldText.label === 'string' && rawFieldText.label.trim()) {
+          fieldPatch.label = rawFieldText.label.trim().slice(0, 120);
+        }
+        if (typeof rawFieldText.description === 'string' && rawFieldText.description.trim()) {
+          fieldPatch.description = rawFieldText.description.trim().slice(0, 360);
+        }
+        if (typeof rawFieldText.placeholder === 'string') {
+          fieldPatch.placeholder = rawFieldText.placeholder.slice(0, 160);
+        }
+        if (typeof rawFieldText.unit === 'string') {
+          fieldPatch.unit = rawFieldText.unit.slice(0, 24);
+        }
+        if (typeof rawFieldText.buttonLabel === 'string' && rawFieldText.buttonLabel.trim()) {
+          fieldPatch.buttonLabel = rawFieldText.buttonLabel.trim().slice(0, 80);
+        }
+        if (rawFieldText.options && typeof rawFieldText.options === 'object' && !Array.isArray(rawFieldText.options)) {
+          const normalizedOptions = {};
+          for (const [optValue, optLabel] of Object.entries(rawFieldText.options)) {
+            if (typeof optLabel === 'string' && optLabel.trim()) {
+              normalizedOptions[String(optValue)] = optLabel.trim().slice(0, 120);
+            }
+          }
+          if (Object.keys(normalizedOptions).length > 0) {
+            fieldPatch.options = normalizedOptions;
+          }
+        }
+        if (Object.keys(fieldPatch).length > 0) {
+          normalizedSettings[cleanFieldKey] = fieldPatch;
+        }
+      }
+      if (Object.keys(normalizedSettings).length > 0) {
+        localeEntry.settings = normalizedSettings;
+      }
+    }
+
+    if (Object.keys(localeEntry).length > 0) {
+      normalizedByLocale[localeCode] = localeEntry;
+      localeCount += 1;
+    }
+  }
+
+  return normalizedByLocale;
+}
+
+/**
  * Валидирует и приводит к единой структуре объект manifest.json.
  */
 export function normalizeManifest(rawManifest, fallbackId) {
@@ -314,6 +444,8 @@ export function normalizeManifest(rawManifest, fallbackId) {
     ? source.settings.filter((item) => item && typeof item === 'object' && typeof item.type === 'string')
     : [];
 
+  const i18n = normalizeManifestI18n(source.i18n);
+
   return {
     id,
     name,
@@ -327,6 +459,7 @@ export function normalizeManifest(rawManifest, fallbackId) {
     relations,
     entry,
     settings,
+    i18n,
   };
 }
 

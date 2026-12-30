@@ -1805,6 +1805,11 @@ async function testEmojiChatCoreAndModules(tempRootDir) {
   assert.equal(prewarmList[0].project, 'Creative');
   assert.equal(prewarmList[1].cascadeId, 'hiddenOlder');
 
+  // История исключений для кнопки «Change Emoji» (без дублей, с ограничением длины)
+  assert.deepEqual([...ecCore.appendAvoidedEmoji([], '🔥')], ['🔥']);
+  assert.deepEqual([...ecCore.appendAvoidedEmoji(['🔥', '🌋'], '🔥')], ['🌋', '🔥']);
+  assert.deepEqual([...ecCore.appendAvoidedEmoji(['1', '2', '3'], '4', 3)], ['2', '3', '4']);
+
   // Проверка серверных модулей: валидация ровно 1 эмодзи, парсинг батча, контекст и хранилище
   const fallbackMod = await import('../mods/emoji-chat/emoji-fallback.mjs');
   const aiMod = await import('../mods/emoji-chat/ai-client.mjs');
@@ -1827,6 +1832,12 @@ async function testEmojiChatCoreAndModules(tempRootDir) {
     'Renamed title must outweigh old context in fallback classifier',
   );
 
+  // Локальный переподбор для «Change Emoji» должен выдавать свежие альтернативы по теме без повтора avoidEmojis
+  const alt1 = fallbackMod.pickFallbackEmoji({ title: 'Pixel Ember', avoidEmojis: ['🔥'] });
+  const alt2 = fallbackMod.pickFallbackEmoji({ title: 'Pixel Ember', avoidEmojis: ['🔥', alt1] });
+  assert.ok(alt1 && alt1 !== '🔥', 'Offline Change Emoji must return an alternative different from current emoji');
+  assert.ok(alt2 && alt2 !== '🔥' && alt2 !== alt1, 'Second offline Change Emoji must return a third distinct emoji');
+
   const parsedBatch = aiMod.parseEmojiBatchResponse('```json\n{"1":"🔥","2":"123","3":"📊 extra"}\n```', ['1', '2', '3']);
   assert.deepEqual(parsedBatch, { 1: '🔥', 3: '📊' });
 
@@ -1843,6 +1854,21 @@ async function testEmojiChatCoreAndModules(tempRootDir) {
   ]);
   assert.ok(renamePrompt.includes('"renamed":true') && renamePrompt.includes('previousEmoji'));
 
+  const regeneratePrompt = aiMod.buildEmojiPrompt([
+    {
+      shortId: '1',
+      title: 'Pixel Ember',
+      project: 'Creative',
+      isRegenerate: true,
+      avoidEmojis: ['🔥', '🌋'],
+    },
+  ]);
+  assert.ok(
+    regeneratePrompt.includes('"regenerate":true') &&
+      regeneratePrompt.includes('"avoidEmojis":["🔥","🌋"]'),
+    'Regenerate prompt must pass regenerate flag and avoidEmojis list',
+  );
+
   const cleanSnippet = contextMod.extractCleanUserPromptSnippet(
     '<USER_REQUEST>\nСделать мод Emoji Chat\n```js\nconst x = 1;\n```\n</USER_REQUEST>\n<ADDITIONAL_METADATA>ignored</ADDITIONAL_METADATA>',
   );
@@ -1850,28 +1876,20 @@ async function testEmojiChatCoreAndModules(tempRootDir) {
 
   const storeFilePath = path.join(tempRootDir, 'emoji-chat-store.json');
   storeMod.saveEmojiStore(storeFilePath, {
-    oauth: { clientId: 'file-client-id', clientSecret: 'file-client-secret' },
     entries: {
       'chat-1': { emoji: '🔥', title: 'Pixel Ember', titleKey: 'pixel ember', source: 'ai', updatedAt: nowMs },
     },
   });
   const reloadedStore = storeMod.loadEmojiStore(storeFilePath);
   assert.equal(reloadedStore.entries['chat-1'].emoji, '🔥');
-  assert.equal(reloadedStore.oauth?.clientId, 'file-client-id');
   assert.equal(storeMod.isCacheEntryFresh(reloadedStore.entries['chat-1'], 'pixel ember', nowMs), true);
   assert.equal(storeMod.isCacheEntryFresh(reloadedStore.entries['chat-1'], 'renamed title', nowMs), false);
 
-  // Повторная запись кэша не должна затирать сохранённый локальный блок `oauth` в data/emoji-chat.json
-  storeMod.saveEmojiStore(storeFilePath, {
-    entries: {
-      'chat-1': { emoji: '🔥', title: 'Pixel Ember', titleKey: 'pixel ember', source: 'ai', updatedAt: nowMs },
-      'chat-2': { emoji: '📊', title: 'Tokens', titleKey: 'tokens', source: 'ai', updatedAt: nowMs },
-    },
-  });
-  assert.equal(storeMod.readStoredOAuthConfig(storeFilePath)?.clientSecret, 'file-client-secret');
-
-  // Безопасность: в исходниках mods/emoji-chat/ не должно быть захардкоженных Google OAuth секретов
+  // Безопасность и автономность: в mods/emoji-chat/ нет захардкоженных OAuth-секретов и лишних зависимостей от других модов
   const emojiModDir = path.join(REPO_ROOT, 'mods', 'emoji-chat');
+  const emojiManifest = JSON.parse(fs.readFileSync(path.join(emojiModDir, 'manifest.json'), 'utf8'));
+  assert.equal(emojiManifest.relations, undefined, 'Emoji Chat must be standalone without Accounts integration');
+
   const forbiddenSecretPattern = new RegExp(['GO' + 'CSPX-', '\\.apps\\.google' + 'usercontent\\.com'].join('|'), 'i');
   for (const entry of fs.readdirSync(emojiModDir, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
@@ -1883,158 +1901,38 @@ async function testEmojiChatCoreAndModules(tempRootDir) {
     );
   }
 
-  // Проверка приоритетов resolveOAuthClientCredentials (settings -> data file -> env -> пусто)
-  assert.equal(aiMod.resolveOAuthClientCredentials({ settings: {}, dataFilePath: '', env: {} }).configured, false);
-  const envCreds = aiMod.resolveOAuthClientCredentials({
-    settings: {},
-    dataFilePath: '',
-    env: { AG_CREATIVE_OAUTH_CLIENT_ID: 'env-id', AG_CREATIVE_OAUTH_CLIENT_SECRET: 'env-secret' },
-  });
-  assert.deepEqual(envCreds, { clientId: 'env-id', clientSecret: 'env-secret', configured: true, source: 'env' });
-  const fileCreds = aiMod.resolveOAuthClientCredentials({
-    settings: {},
-    dataFilePath: storeFilePath,
-    env: { AG_CREATIVE_OAUTH_CLIENT_ID: 'env-id', AG_CREATIVE_OAUTH_CLIENT_SECRET: 'env-secret' },
-  });
-  assert.equal(fileCreds.source, 'data-file');
-  assert.equal(fileCreds.clientId, 'file-client-id');
-  const settingsCreds = aiMod.resolveOAuthClientCredentials({
-    settings: { oauthClientId: 'set-id', oauthClientSecret: 'set-secret' },
-    dataFilePath: storeFilePath,
-    env: { AG_CREATIVE_OAUTH_CLIENT_ID: 'env-id', AG_CREATIVE_OAUTH_CLIENT_SECRET: 'env-secret' },
-  });
-  assert.equal(settingsCreds.source, 'settings');
-  assert.equal(settingsCreds.clientId, 'set-id');
-
-  // Проверка цепочки acquireAccessToken:
-  // 1) Живой access_token из системной сессии ОС используется напрямую (без client_secret и без Accounts)
+  // Проверка автономного получения auth token:
+  // 1) Живой access_token из системной сессии Antigravity используется напрямую
   const nowSec = Math.floor(nowMs / 1000);
-  let accountsCalled = false;
-  let refreshCalled = false;
   const fromSystem = await aiMod.acquireAccessToken({
     nowSec,
     readSystemCredentialFn: async () => ({
       email: 'user@example.test',
       accessToken: 'sys-fresh-token',
-      refreshToken: 'rt-1',
       expirySec: nowSec + 1800,
     }),
-    hostMods: {
-      isActive: () => true,
-      call: async () => {
-        accountsCalled = true;
-        return null;
-      },
-    },
-    refreshOAuthFn: async () => {
-      refreshCalled = true;
-      return null;
-    },
   });
   assert.equal(fromSystem?.accessToken, 'sys-fresh-token');
   assert.equal(fromSystem?.source, 'system-session');
-  assert.equal(accountsCalled, false);
-  assert.equal(refreshCalled, false);
 
-  // 2) Если системный токен протух и активен мод `accounts`, запрашиваем токен через hostCtx.mods.call('accounts', ...)
-  const calledMethods = [];
-  const fromAccountsDirect = await aiMod.acquireAccessToken({
+  // 2) Если токен протух или отсутствует — тихий null (бэкенд мгновенно использует локальный emoji-fallback.mjs)
+  const expiredNull = await aiMod.acquireAccessToken({
     nowSec,
     readSystemCredentialFn: async () => ({
       email: 'user@example.test',
       accessToken: 'expired-sys-token',
-      refreshToken: 'rt-1',
-      expirySec: nowSec - 10,
+      expirySec: nowSec - 60,
     }),
-    hostMods: {
-      isActive: (id) => id === 'accounts',
-      call: async (modId, methodName) => {
-        calledMethods.push(`${modId}:${methodName}`);
-        if (methodName === 'getActiveAccessToken') {
-          return { accessToken: 'acc-rpc-token', expirySec: nowSec + 3600, email: 'user@example.test' };
-        }
-        return null;
-      },
-    },
-    refreshOAuthFn: async () => {
-      refreshCalled = true;
-      return null;
-    },
   });
-  assert.equal(fromAccountsDirect?.accessToken, 'acc-rpc-token');
-  assert.equal(fromAccountsDirect?.source, 'accounts-rpc');
-  assert.deepEqual(calledMethods, ['accounts:getActiveAccessToken']);
-  assert.equal(refreshCalled, false);
+  assert.equal(expiredNull, null);
 
-  // 2b) Если у `accounts` нет прямого getActiveAccessToken — обновляем через getDashboard + refreshQuota + store
-  const fallbackMethods = [];
-  let storeUpdated = false;
-  const fromAccountsFallback = await aiMod.acquireAccessToken({
+  const missingNull = await aiMod.acquireAccessToken({
     nowSec,
     readSystemCredentialFn: async () => null,
-    hostMods: {
-      isActive: (id) => id === 'accounts',
-      call: async (modId, methodName) => {
-        fallbackMethods.push(`${modId}:${methodName}`);
-        if (methodName === 'getActiveAccessToken' || methodName === 'getAccessToken') {
-          throw new Error(`Unknown backend method "${methodName}"`);
-        }
-        if (methodName === 'getDashboard') {
-          return { currentAccountId: 'acc-1', currentAccountEmail: 'user@example.test', totalAccounts: 1 };
-        }
-        if (methodName === 'refreshQuota') {
-          storeUpdated = true;
-          return { ok: true };
-        }
-        return null;
-      },
-    },
-    readAccountsStoreFn: () =>
-      storeUpdated
-        ? { email: 'user@example.test', accessToken: 'acc-refreshed-token', expirySec: nowSec + 3000 }
-        : { email: 'user@example.test', accessToken: 'acc-stale-token', expirySec: nowSec - 100 },
   });
-  assert.equal(fromAccountsFallback?.accessToken, 'acc-refreshed-token');
-  assert.equal(fromAccountsFallback?.source, 'accounts-mod');
-  assert.ok(fallbackMethods.includes('accounts:refreshQuota'));
+  assert.equal(missingNull, null);
 
-  // 3) Если `accounts` нет и системный токен протух, используются пользовательские OAuth-креды (settings/data/env)
-  let usedCreds = null;
-  const fromUserOAuth = await aiMod.acquireAccessToken({
-    nowSec,
-    settings: { oauthClientId: 'my-client', oauthClientSecret: 'my-secret' },
-    hostMods: { isActive: () => false, call: async () => null },
-    readSystemCredentialFn: async () => ({
-      email: 'user@example.test',
-      accessToken: 'expired-sys-token',
-      refreshToken: 'rt-user',
-      expirySec: nowSec - 60,
-    }),
-    refreshOAuthFn: async (rt, creds) => {
-      usedCreds = { rt, clientId: creds.clientId, clientSecret: creds.clientSecret };
-      return { accessToken: 'user-refreshed-token', expirySec: nowSec + 3600, source: 'user-oauth' };
-    },
-  });
-  assert.equal(fromUserOAuth?.accessToken, 'user-refreshed-token');
-  assert.deepEqual(usedCreds, { rt: 'rt-user', clientId: 'my-client', clientSecret: 'my-secret' });
-
-  // 4) Если ничего не настроено и токен протух — тихий null (бэкенд перейдёт на emoji-fallback.mjs без ошибок)
-  const silentNull = await aiMod.acquireAccessToken({
-    nowSec,
-    settings: {},
-    dataFilePath: '',
-    env: {},
-    hostMods: { isActive: () => false, call: async () => null },
-    readSystemCredentialFn: async () => ({
-      email: 'user@example.test',
-      accessToken: 'expired-sys-token',
-      refreshToken: 'rt-user',
-      expirySec: nowSec - 60,
-    }),
-  });
-  assert.equal(silentNull, null);
-
-  console.log('[8/13] Emoji Chat VM core, strict emoji validator, secret-free OAuth chain, rename rethinking & store PASSED.');
+  console.log('[8/13] Emoji Chat VM core, strict emoji validator, standalone auth/fallback, Change Emoji regeneration & store PASSED.');
 }
 
 // ============================================================================
@@ -2260,10 +2158,11 @@ function createCoreRuntimeVmSandbox() {
     window: mockWindow,
     document: mockDocument,
     location: mockWindow.location,
+    navigator: { language: 'en-US' },
     setTimeout,
     clearTimeout,
   });
-  return { vmContext, head };
+  return { vmContext, head, documentElement, mockDocument, createMockElement };
 }
 
 async function testInterModRelationsAndSdk(tempRootDir) {
@@ -2281,6 +2180,7 @@ async function testInterModRelationsAndSdk(tempRootDir) {
       id: 'dep-addon',
       name: 'Addon Mod',
       version: '1.0.0',
+      description: 'Тестовое описание',
       relations: [
         { mod: 'dep-base', type: 'requires', reason: 'Нужен базовый сервис' },
         { mod: 'dep-base', type: 'requires', reason: 'Дубликат должен отброситься' },
@@ -2288,6 +2188,17 @@ async function testInterModRelationsAndSdk(tempRootDir) {
         { mod: 'opt-target', type: 'modifies', reason: 'Опциональная правка' },
         { mod: 'bad-type', type: 'unknown', reason: 'Неизвестный тип должен отброситься' },
       ],
+      i18n: {
+        en: {
+          description: 'Test description',
+          relations: { 'dep-base': 'Needs base service', 'INVALID ID!': 'Should drop' },
+          sections: { Основные: { label: 'General', description: 'Main options' } },
+          settings: {
+            mode: { label: 'Mode', options: { auto: 'Auto' } },
+          },
+        },
+        'bad locale!!': { description: 'Must be filtered' },
+      },
     }),
   );
   fs.writeFileSync(path.join(addonModDir, 'renderer.js'), 'globalThis.__addonRan = true;');
@@ -2324,8 +2235,14 @@ async function testInterModRelationsAndSdk(tempRootDir) {
   const addonMissing = missingSnap.mods.find((item) => item.id === 'dep-addon');
   const childMissing = missingSnap.mods.find((item) => item.id === 'dep-child');
 
-  // 12a. Нормализация relations и блокировка при отсутствующей зависимости
+  // 12a. Нормализация relations, manifest.i18n и блокировка при отсутствующей зависимости
   assert.equal(addonMissing.manifest.relations.length, 2, 'Self-relation, duplicates and unknown types must be filtered');
+  assert.equal(addonMissing.manifest.i18n?.en?.description, 'Test description');
+  assert.equal(addonMissing.manifest.i18n?.en?.relations?.['dep-base'], 'Needs base service');
+  assert.equal(addonMissing.manifest.i18n?.en?.relations?.['INVALID ID!'], undefined);
+  assert.equal(addonMissing.manifest.i18n?.en?.sections?.['Основные']?.label, 'General');
+  assert.equal(addonMissing.manifest.i18n?.en?.settings?.mode?.options?.auto, 'Auto');
+  assert.equal(addonMissing.manifest.i18n?.['bad locale!!'], undefined);
   assert.equal(addonMissing.active, false, 'Addon must NOT activate when required dep-base is missing');
   assert.equal(addonMissing.rendererCode, '', 'Inactive mod with missing requires must NOT receive rendererCode');
   assert.equal(addonMissing.missingRequires.length, 1);
@@ -2360,9 +2277,24 @@ async function testInterModRelationsAndSdk(tempRootDir) {
   assert.deepEqual(interModRpc, { isBaseActive: true, baseReply: { token: 'ok-42' } });
   await manager.disposeBackends();
 
-  // 12d. Проверка клиентского SDK `ctx.mods` в core.js внутри Node VM (expose, whenActive, whenApi, patchStyle + cleanup)
+  // 12d. Проверка клиентского SDK `ctx.mods` и `ctx.i18n` в core.js внутри Node VM
   const coreSource = fs.readFileSync(path.join(REPO_ROOT, 'src', 'runtime', 'core.js'), 'utf8');
-  const { vmContext, head } = createCoreRuntimeVmSandbox();
+  const { vmContext, head, documentElement, mockDocument, createMockElement } = createCoreRuntimeVmSandbox();
+
+  // Симулируем Electron с `<html lang="en">`, но живым русским сайдбаром Antigravity (`Настройки`, `Плагины`, `+ Новый разговор`)
+  documentElement.lang = 'en';
+  const sidebarSplitMock = createMockElement('div');
+  const leftSidebarMock = createMockElement('div');
+  const ruBtn1 = createMockElement('button');
+  ruBtn1.textContent = '+ Новый разговор';
+  const ruBtn2 = createMockElement('button');
+  ruBtn2.textContent = 'Плагины';
+  const ruBtn3 = createMockElement('button');
+  ruBtn3.textContent = 'Настройки';
+  leftSidebarMock.querySelectorAll = () => [ruBtn1, ruBtn2, ruBtn3];
+  sidebarSplitMock.appendChild(leftSidebarMock);
+  mockDocument.querySelector = (selector) => (selector === '[data-testid="sidebar-split"]' ? sidebarSplitMock : null);
+
   vm.runInContext(coreSource, vmContext);
   const creativeApi = vmContext.window.__agCreative;
   assert.ok(creativeApi, 'core.js must initialize window.__agCreative');
@@ -2409,6 +2341,10 @@ async function testInterModRelationsAndSdk(tempRootDir) {
         globalThis.__events.push('whenApi:on:' + api.answer);
         return () => globalThis.__events.push('whenApi:off');
       });
+      globalThis.__events.push('i18n:init=' + ctx.i18n.getLocale() + ':' + ctx.i18n.t({ ru: 'Привет {n}', en: 'Hello {n}' }, { n: 3 }));
+      ctx.i18n.onChange((nextLoc) => {
+        globalThis.__events.push('i18n:change=' + nextLoc + ':' + ctx.i18n.t('Рус', 'Eng'));
+      });
     `,
     styleCss: '',
     contentHash: 'c1',
@@ -2425,6 +2361,29 @@ async function testInterModRelationsAndSdk(tempRootDir) {
   assert.ok(vmContext.__events.includes('consumer:isActive=true'));
   assert.ok(vmContext.__events.includes('whenActive:on:provider-mod'));
   assert.ok(vmContext.__events.includes('whenApi:on:77'));
+  assert.ok(
+    vmContext.__events.includes('i18n:init=ru:Привет 3'),
+    'Live Russian sidebar DOM must win over <html lang="en"> in ctx.i18n.getLocale()',
+  );
+
+  // Переключаем сайдбар на английский -> ctx.i18n.onChange должен реактивно оповестить моды
+  ruBtn1.textContent = '+ New Conversation';
+  ruBtn2.textContent = 'Plugins';
+  ruBtn3.textContent = 'Settings';
+  creativeApi.i18n.refreshLocale();
+  assert.equal(creativeApi.i18n.getLocale(), 'en');
+  assert.ok(vmContext.__events.includes('i18n:change=en:Eng'), 'ctx.i18n.onChange must fire on live locale switch');
+
+  // Проверка нормализации склеенных <span> в названии модели (RU и EN)
+  assert.equal(creativeApi.i18n.normalizeModelLabelText('Gemini NeonСверхвысокий'), 'Gemini Neon Сверхвысокий');
+  assert.equal(creativeApi.i18n.normalizeModelLabelText('Gemini NeonExtra High'), 'Gemini Neon Extra High');
+  assert.equal(creativeApi.i18n.normalizeModelLabelText('Gemini NeonXHigh'), 'Gemini Neon XHigh');
+  assert.equal(creativeApi.i18n.normalizeModelLabelText('Claude Sonnet 4.5'), 'Claude Sonnet 4.5');
+
+  // Страховка: в settings-ui.js и core.js не должно быть `\b` с кириллицей (в JS `\b` не работает для не-ASCII)
+  const settingsUiSource = fs.readFileSync(path.join(REPO_ROOT, 'src', 'runtime', 'settings-ui.js'), 'utf8');
+  assert.equal(/\\b[А-Яа-яЁё]/.test(settingsUiSource), false, 'settings-ui.js must not use \\b with Cyrillic');
+  assert.equal(/\\b[А-Яа-яЁё]/.test(coreSource), false, 'core.js must not use \\b with Cyrillic');
   const runtimeMods = creativeApi.getRuntimeModifications();
   assert.equal(runtimeMods.length, 1);
   assert.equal(runtimeMods[0].sourceModId, 'consumer-mod');
