@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/C-like-900/Antigravity-creative/mai
 
 ## Готовые моды
 
-Все официальные моды собраны в отдельном репозитории со скриншотами каждого: **[Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)**
+Подборка модов, которые я сделал для себя и выложил в открытый доступ (со скриншотами каждого): **[Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)**
 
 - **Pixel Ember** — живая пиксельная огненная тема для чата и сайдбара.
 - **Quota Dock** — компактный виджет 5-часовых и недельных лимитов над кнопкой «Настройки».
@@ -86,7 +86,7 @@ curl -fsSL https://raw.githubusercontent.com/C-like-900/Antigravity-creative/mai
 
 ## Ссылки и разработка модов
 
-- **Официальные моды (со скриншотами):** [Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)
+- **Моды от автора (со скриншотами):** [Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)
 - **Каталог модов и публикация своих расширений:** [Antigravity-creative-registry](https://github.com/C-like-900/Antigravity-creative-registry)
 - **Документация для разработчиков модов:** [SDK.md](./SDK.md)
 

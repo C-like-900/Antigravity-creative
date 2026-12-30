@@ -58,9 +58,9 @@ Once running, open **Settings → Creative Mods → `+ Add mod`** to browse and 
 
 ---
 
-## Official Mods
+## Ready-to-use Mods
 
-See screenshots and details for all official mods in **[Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)**:
+A collection of mods I built for myself and shared publicly (with screenshots for each): **[Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)**:
 
 - **Pixel Ember** — animated pixel fire theme for chat edges and active sidebar tasks.
 - **Quota Dock** — compact 5h / 7d quota widget right above Settings.
@@ -86,7 +86,7 @@ Your mods and settings in `~/.gemini/antigravity/creative/` are preserved by def
 
 ## Links & Mod Development
 
-- **Official mods (with screenshots):** [Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)
+- **Mods by the author (with screenshots):** [Antigravity-creative-mods](https://github.com/C-like-900/Antigravity-creative-mods)
 - **Mod catalog & submissions:** [Antigravity-creative-registry](https://github.com/C-like-900/Antigravity-creative-registry)
 - **Mod Developer SDK:** [SDK.md](./SDK.md)
 

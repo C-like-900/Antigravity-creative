@@ -106,7 +106,7 @@ jobs:
           ### Установка из архива (Windows без терминала)
           1. Скачайте **`antigravity-creative-v__VERSION__.zip`** (или `antigravity-creative.zip`) ниже.
           2. Распакуйте архив и запустите **`Install-Windows.bat`** двойным кликом.
-          3. Откройте **Antigravity → ⚙ Settings → ANTIGRAVITY CREATIVE → Creative Mods → + Добавить мод**, чтобы установить официальные моды в 1 клик.
+          3. Откройте **Antigravity → ⚙ Settings → ANTIGRAVITY CREATIVE → Creative Mods → + Добавить мод**, чтобы установить готовые моды в 1 клик.
 
           > **Примечание по CDP:** для живой инъекции модов Antigravity должен быть запущен с флагом `--remote-debugging-port=0`.
           EOF
